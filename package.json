@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.json && mkdir -p public/dist-client && cp index.html styles.css public/ && cp dist-client/* public/dist-client/",
+    "build": "tsc -p tsconfig.json && node -e \"const fs = require('node:fs'); fs.mkdirSync('public/dist-client', { recursive: true }); for (const file of ['index.html', 'styles.css']) fs.copyFileSync(file, 'public/' + file); for (const file of fs.readdirSync('dist-client')) fs.copyFileSync('dist-client/' + file, 'public/dist-client/' + file);\"",
     "start": "npm run build && node dist-server/local-server.js"
   },
   "devDependencies": {
