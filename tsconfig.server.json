@@ -12,5 +12,5 @@
     "sourceMap": false,
     "outDir": "dist-server"
   },
-  "include": ["server.ts"]
+  "include": ["src/server.ts"]
 }
