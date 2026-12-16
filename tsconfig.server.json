@@ -12,5 +12,5 @@
     "sourceMap": false,
     "rootDir": "./src", "outDir": "dist-server"
   },
-  "include": ["src/server.ts"]
+  "include": ["src/local-server.ts"]
 }

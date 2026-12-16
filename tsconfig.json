@@ -11,5 +11,5 @@
     "sourceMap": false,
     "rootDir": "./src", "outDir": "dist-client"
   },
-  "include": ["src/app.ts"]
+  "include": ["src/main.ts"]
 }
