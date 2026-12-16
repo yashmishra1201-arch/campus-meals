@@ -3,30 +3,119 @@
    A self-contained TypeScript simulation + explanatory calculator.
    ========================================================= */
 
-const $ = (sel: string, root: ParentNode = document): any =>
-  root.querySelector(sel);
-const $$ = (sel: string, root: ParentNode = document): any[] =>
-  Array.from(root.querySelectorAll(sel));
+type MenuItem = {
+  name: string;
+  short: string;
+  description: string;
+  meta: string;
+  diet: 'veg' | 'nonveg';
+  allergens: string;
+  price: number;
+  tone: string;
+};
+
+type Transaction = {
+  label: string;
+  sub: string;
+  amount: number;
+  when: string;
+  credit: boolean;
+};
+
+type InventoryItem = {
+  label: string;
+  qty: number;
+  unit: string;
+  par: number;
+};
+
+type KitchenState = {
+  verified: number;
+  wasteKg: number;
+  inventory: Record<string, InventoryItem>;
+  scanFeed: Array<{ code: string; time: string }>;
+};
+
+type RiderStop = {
+  id: string;
+  label: string;
+  detail: string;
+  meals: number;
+  eta: string;
+  otp: string;
+  status: 'next' | 'pending' | 'done' | 'exception';
+  failureReason?: string;
+};
+
+type AppState = {
+  wallet: number;
+  plan: { name: string; credits: number; total: number; pausedUntil: string | null };
+  pickup: string;
+  diet: string[];
+  skipped: string[];
+  overrides: Record<string, number | MenuItem>;
+  txns: Transaction[];
+  kitchen: KitchenState;
+  rider: {
+    started: boolean;
+    offline: boolean;
+    stops: RiderStop[];
+    batchCode: string;
+    meals: number;
+  };
+  adminRange: number;
+};
+
+type CalcValues = {
+  price: number;
+  volume: number;
+  ingredient: number;
+  packaging: number;
+  delivery: number;
+  fixed: number;
+  wastage: number;
+  kitchenVar: number;
+  support: number;
+  gateway: number;
+  gst: number;
+  opDays: number;
+};
+
+type ToastType = 'success' | 'error' | 'info';
+type DashboardRole = 'student' | 'kitchen' | 'rider' | 'admin';
+
+const $ = <T extends Element = HTMLElement>(sel: string, root: ParentNode = document): T | null =>
+  root.querySelector<T>(sel);
+const $$ = <T extends Element = HTMLElement>(sel: string, root: ParentNode = document): T[] =>
+  Array.from(root.querySelectorAll<T>(sel));
 const icon = (name: string, cls: string = ''): string =>
   `<svg class="icon ${cls}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
 const clamp = (n: number, min: number, max: number): number => Math.min(max, Math.max(min, n));
-const esc = (value: unknown): string =>
-  String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const esc = (value: unknown): string => {
+  const entities: Record<string, string> = {
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  };
+  return String(value).replace(/[&<>"']/g, (ch) => entities[ch] || ch);
+};
 
 const INR0 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
 const INR2 = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const round2 = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
-const money = (value, decimals = 0) => {
+const round2 = (value: number): number => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+const money = (value: number, decimals = 0): string => {
   const n = Number(value) || 0;
   const sign = n < 0 ? '−' : '';
   return `${sign}₹${decimals ? INR2.format(Math.abs(n)) : INR0.format(Math.round(Math.abs(n)))}`;
 };
-const signedMoney = (value, decimals = 0) => {
+const signedMoney = (value: number, decimals = 0): string => {
   const n = Number(value) || 0;
   if (n < 0) return money(n, decimals);
   return `+${money(n, decimals)}`;
 };
-const pct = (value, decimals = 1) => `${Number(value).toFixed(decimals)}%`;
+const pct = (value: number, decimals = 1): string => `${Number(value).toFixed(decimals)}%`;
 
 /* ------------------------- dates ------------------------- */
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -35,32 +124,32 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const TODAY = new Date();
 TODAY.setHours(0, 0, 0, 0);
 
-function addDays(date, days) {
+function addDays(date: Date, days: number): Date {
   const d = new Date(date);
   d.setDate(d.getDate() + days);
   return d;
 }
-function dateKey(date) {
+function dateKey(date: Date): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
   const d = String(date.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
 }
-function shortDate(date) {
+function shortDate(date: Date): string {
   return `${WEEKDAYS[date.getDay()]} ${date.getDate()} ${MONTHS[date.getMonth()]}`;
 }
-function longDate(date) {
+function longDate(date: Date): string {
   return `${WEEKDAYS_LONG[date.getDay()]}, ${date.getDate()} ${MONTHS[date.getMonth()]}`;
 }
-function dayNumber(date) {
+function dayNumber(date: Date): string {
   return String(date.getDate()).padStart(2, '0');
 }
-function timeLabel(hours, minutes, meridiem) {
+function timeLabel(hours: number, minutes: number, meridiem: string): string {
   return `${hours}:${String(minutes).padStart(2, '0')} ${meridiem}`;
 }
 
 /* ------------------------- data ------------------------- */
-const MENU_CATALOG = [
+const MENU_CATALOG: MenuItem[] = [
   {
     name: 'Smoky Paneer Bowl',
     short: 'Paneer Bowl',
@@ -131,7 +220,7 @@ const PICKUP_POINTS = [
   { label: 'North Gate · Guard room', short: 'North Gate', colour: '#b9a3dc' }
 ];
 
-const DEFAULT_STATE = {
+const DEFAULT_STATE: AppState = {
   wallet: 387,
   plan: {
     name: '5-night plan',
@@ -181,14 +270,14 @@ const DEFAULT_STATE = {
 };
 
 const STORAGE_KEY = 'campus-midnight-kitchen-demo-v1';
-let state = loadState();
-let dashboardRole = 'student';
+let state: AppState = loadState();
+let dashboardRole: DashboardRole = 'student';
 
-function loadState() {
+function loadState(): AppState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return structuredClone(DEFAULT_STATE);
-    const saved = JSON.parse(raw);
+    const saved = JSON.parse(raw) as Partial<AppState>;
     return {
       ...structuredClone(DEFAULT_STATE),
       ...saved,
@@ -223,22 +312,22 @@ function saveState() {
   }
 }
 
-function menuForDay(dayOffset) {
+function menuForDay(dayOffset: number): MenuItem {
   const date = addDays(TODAY, dayOffset);
   const key = dateKey(date);
   if (Object.prototype.hasOwnProperty.call(state.overrides, key)) {
     const override = state.overrides[key];
     if (typeof override === 'number' && MENU_CATALOG[override]) return MENU_CATALOG[override];
-    if (override && override.name) return override;
+    if (typeof override === 'object') return override;
   }
   return MENU_CATALOG[dayOffset % MENU_CATALOG.length];
 }
 
-function isSkipped(dayOffset) {
+function isSkipped(dayOffset: number): boolean {
   return state.skipped.includes(dateKey(addDays(TODAY, dayOffset)));
 }
 
-function dayStatus(dayOffset) {
+function dayStatus(dayOffset: number): { label: string; cls: string; locked: boolean } {
   if (isSkipped(dayOffset)) return { label: 'Skipped', cls: 'status-muted', locked: false };
   if (state.plan.pausedUntil && dateKey(addDays(TODAY, dayOffset)) <= state.plan.pausedUntil) {
     return { label: 'Paused', cls: 'status-muted', locked: true };
@@ -247,7 +336,7 @@ function dayStatus(dayOffset) {
   return { label: 'Changeable', cls: 'status-live', locked: false };
 }
 
-function cutoffLabel(dayOffset) {
+function cutoffLabel(dayOffset: number): string {
   if (dayOffset === 0) return 'Locked yesterday · 8:00 PM';
   if (dayOffset === 1) return 'Locked today · 8:00 PM';
   const cutoff = addDays(TODAY, dayOffset - 1);
@@ -255,12 +344,12 @@ function cutoffLabel(dayOffset) {
   return `${prefix} · 8:00 PM cutoff`;
 }
 
-function dietMark(diet) {
+function dietMark(diet: string): string {
   return `<span class="diet-mark ${diet === 'nonveg' ? 'nonveg' : 'veg'}" aria-label="${diet === 'nonveg' ? 'Non-vegetarian' : 'Vegetarian'}"></span>`;
 }
 
 /* ------------------------- navigation ------------------------- */
-const VIEW_META = {
+const VIEW_META: Record<string, { crumb: string; title: string }> = {
   overview: { crumb: 'Thesis', title: 'Campus Midnight Kitchen — Thesis' },
   model: { crumb: 'Model & journey', title: 'Model & journey — Campus Midnight Kitchen' },
   economics: { crumb: 'Unit economics', title: 'Unit economics — Campus Midnight Kitchen' },
@@ -271,17 +360,17 @@ const VIEW_META = {
   rider: { crumb: 'Rider app', title: 'Rider app — Campus Midnight Kitchen' },
   admin: { crumb: 'Admin control room', title: 'Admin control room — Campus Midnight Kitchen' }
 };
-const ROLE_VIEWS = ['student', 'kitchen', 'rider', 'admin'];
+const ROLE_VIEWS: DashboardRole[] = ['student', 'kitchen', 'rider', 'admin'];
 
 function showView(requested: string, options: { updateHash?: boolean; keepScroll?: boolean } = {}) {
-  const isRole = ROLE_VIEWS.includes(requested);
+  const isRole = ROLE_VIEWS.includes(requested as DashboardRole);
   const view = isRole ? 'dashboard' : requested;
   const target = document.getElementById(`view-${view}`);
   if (!target) return;
 
   if (isRole) {
-    dashboardRole = requested;
-    renderDashboard(requested);
+    dashboardRole = requested as DashboardRole;
+    renderDashboard(dashboardRole);
   }
 
   $$('.view').forEach((el) => el.classList.toggle('active', el === target));
@@ -292,7 +381,8 @@ function showView(requested: string, options: { updateHash?: boolean; keepScroll
   });
 
   const meta = VIEW_META[requested] || VIEW_META.overview;
-  $('#crumbTitle').textContent = meta.crumb;
+  const crumbTitle = $('#crumbTitle');
+  if (crumbTitle) crumbTitle.textContent = meta.crumb;
   document.title = meta.title;
 
   if (options.updateHash !== false) {
@@ -304,40 +394,41 @@ function showView(requested: string, options: { updateHash?: boolean; keepScroll
 }
 
 function closeSidebar() {
-  $('#sidebar').classList.remove('open');
-  $('#sidebarScrim').classList.remove('open');
+  $('#sidebar')?.classList.remove('open');
+  $('#sidebarScrim')?.classList.remove('open');
 }
 
 function openSidebar() {
-  $('#sidebar').classList.add('open');
-  $('#sidebarScrim').classList.add('open');
+  $('#sidebar')?.classList.add('open');
+  $('#sidebarScrim')?.classList.add('open');
 }
 
 function toggleSidebar() {
-  if ($('#sidebar').classList.contains('open')) closeSidebar();
+  if ($('#sidebar')?.classList.contains('open')) closeSidebar();
   else openSidebar();
 }
 
 /* ------------------------- toast & modal ------------------------- */
-let toastTimer = null;
-function toast(message, type = 'success') {
+let toastTimer: ReturnType<typeof setTimeout> | null = null;
+function toast(message: string, type: ToastType = 'success'): void {
   const el = $('#toast');
   if (!el) return;
   el.innerHTML = `${icon(type === 'error' ? 'alert' : type === 'info' ? 'info' : 'check')}<span>${esc(message)}</span>`;
   el.classList.add('show');
-  clearTimeout(toastTimer);
+  if (toastTimer !== null) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('show'), 3600);
 }
 
-function openModal(html, className = '') {
+function openModal(html: string, className = ''): void {
   const root = $('#modalRoot');
+  if (!root) return;
   root.innerHTML = `<div class="modal ${className}" role="dialog" aria-modal="true">${html}</div>`;
   root.classList.add('open');
   root.setAttribute('aria-hidden', 'false');
   document.body.classList.add('modal-open');
-  const focusable = root.querySelector('button, input, select, textarea, [href]');
+  const focusable = root.querySelector<HTMLElement>('button, input, select, textarea, [href]');
   if (focusable) setTimeout(() => focusable.focus(), 50);
-  root.addEventListener('click', (event) => {
+  root.addEventListener('click', (event: MouseEvent) => {
     if (event.target === root) closeModal();
   }, { once: true });
 }
@@ -351,7 +442,7 @@ function closeModal() {
   document.body.classList.remove('modal-open');
 }
 
-function qrMarkup(seed = 'CMK-8421', size = 13) {
+function qrMarkup(seed = 'CMK-8421', size = 13): string {
   const cells = [];
   let h = 2166136261;
   for (let i = 0; i < seed.length; i++) {
@@ -362,11 +453,11 @@ function qrMarkup(seed = 'CMK-8421', size = 13) {
     h ^= h << 13; h ^= h >>> 17; h ^= h << 5;
     return (h >>> 0) / 4294967295;
   };
-  const inFinder = (r, c) => {
+  const inFinder = (r: number, c: number): boolean => {
     const zones = [[0, 0], [0, size - 5], [size - 5, 0]];
     return zones.some(([rr, cc]) => r >= rr && r < rr + 5 && c >= cc && c < cc + 5);
   };
-  const finderOn = (r, c) => {
+  const finderOn = (r: number, c: number): boolean => {
     for (const [rr, cc] of [[0, 0], [0, size - 5], [size - 5, 0]]) {
       const dr = r - rr;
       const dc = c - cc;
@@ -391,7 +482,7 @@ function qrMarkup(seed = 'CMK-8421', size = 13) {
 }
 
 /* ------------------------- economy calculator ------------------------- */
-const CALC_DEFAULTS = {
+const CALC_DEFAULTS: CalcValues = {
   price: 129,
   volume: 100,
   ingredient: 46,
@@ -405,9 +496,10 @@ const CALC_DEFAULTS = {
   gst: 5,
   opDays: 26
 };
-let calc = { ...CALC_DEFAULTS };
+let calc: CalcValues = { ...CALC_DEFAULTS };
+type CalcKey = keyof CalcValues;
 
-function computeEconomy(overrides = {}) {
+function computeEconomy(overrides: Partial<CalcValues> = {}): CalcValues & Record<string, number> {
   const c = { ...calc, ...overrides };
   // Real invoices settle GST and gateway fees to the paisa. Rounding each line
   // keeps the calculator exactly consistent with the stated ₹36.82 contribution.
@@ -431,7 +523,7 @@ function computeEconomy(overrides = {}) {
   };
 }
 
-function profitAtVolume(volume) {
+function profitAtVolume(volume: number): number {
   const c = { ...calc, volume };
   const base = computeEconomy(c);
   const extras = volume > 120 ? Math.ceil((volume - 120) / 100) : 0;
@@ -459,15 +551,15 @@ function calcPreset(name: string) {
 }
 
 function syncCalcInputs() {
-  $$('[data-calc]').forEach((input) => {
-    const key = input.dataset.calc;
-    if (Object.prototype.hasOwnProperty.call(calc, key)) input.value = calc[key];
+  $$<HTMLInputElement>('[data-calc]').forEach((input) => {
+    const key = input.dataset.calc as CalcKey | undefined;
+    if (key && Object.prototype.hasOwnProperty.call(calc, key)) input.value = String(calc[key]);
   });
   const ids = {
     price: 'priceOut', volume: 'volumeOut', ingredient: 'ingredientOut', packaging: 'packagingOut',
     delivery: 'deliveryOut', fixed: 'fixedOut'
   };
-  Object.entries(ids).forEach(([key, id]) => {
+  (Object.entries(ids) as Array<[CalcKey, string]>).forEach(([key, id]) => {
     const el = document.getElementById(id);
     if (el) el.textContent = key === 'volume'
       ? String(calc[key])
@@ -481,7 +573,7 @@ function renderCalc() {
   const e = computeEconomy();
   const health = e.profit < 0 ? { text: 'Loss-making', cls: 'bad' } : e.contributionPct < 18 ? { text: 'Thin margin', cls: 'warn' } : { text: 'Healthy', cls: '' };
 
-  const set = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
+  const set = (id: string, value: string) => { const el = document.getElementById(id); if (el) el.textContent = value; };
   set('outContribution', money(e.contribution, 2));
   set('outContributionPct', pct(e.contributionPct, 1));
   set('outNet', money(e.net, 2));
@@ -505,10 +597,12 @@ function renderCalc() {
   if (warning) {
     if (e.profit < 0) {
       warning.hidden = false;
-      warning.querySelector('p').textContent = `At ${calc.volume} meals/day this preset loses ${money(Math.abs(e.profit))} per operating day. It is below the ${Number.isFinite(e.breakEven) ? e.breakEven : '—'}-meal base break-even or carrying an uneconomic cost mix.`;
+      const paragraph = warning.querySelector('p');
+      if (paragraph) paragraph.textContent = `At ${calc.volume} meals/day this preset loses ${money(Math.abs(e.profit))} per operating day. It is below the ${Number.isFinite(e.breakEven) ? e.breakEven : '—'}-meal base break-even or carrying an uneconomic cost mix.`;
     } else if (e.extras > 0) {
       warning.hidden = false;
-      warning.querySelector('p').textContent = `Capacity note: above 120 meals/day the model adds ${money(e.extras * 1400)}/day for extra kitchen crew. Node profit already includes this step.`;
+      const paragraph = warning.querySelector('p');
+      if (paragraph) paragraph.textContent = `Capacity note: above 120 meals/day the model adds ${money(e.extras * 1400)}/day for extra kitchen crew. Node profit already includes this step.`;
     } else {
       warning.hidden = true;
     }
@@ -516,7 +610,7 @@ function renderCalc() {
 
   const receipt = $('#costReceipt');
   if (receipt) {
-    const lines = [
+    const lines: Array<[string, number]> = [
       ['GST included in price', e.gst],
       ['Food + recipe cost', calc.ingredient],
       ['Packaging', calc.packaging],
@@ -571,8 +665,8 @@ function renderProfitChart() {
   const yPad = (maxY - minY) * 0.14;
   minY -= yPad;
   maxY += yPad;
-  const X = (v) => pad.l + ((v - 20) / 220) * (width - pad.l - pad.r);
-  const Y = (y) => pad.t + ((maxY - y) / (maxY - minY)) * (height - pad.t - pad.b);
+  const X = (v: number): number => pad.l + ((v - 20) / 220) * (width - pad.l - pad.r);
+  const Y = (y: number): number => pad.t + ((maxY - y) / (maxY - minY)) * (height - pad.t - pad.b);
   const zeroY = Y(0);
 
   const linePoints = values.map((p) => `${X(p.v).toFixed(1)},${Y(p.y).toFixed(1)}`).join(' ');
@@ -621,24 +715,26 @@ function renderProfitChart() {
 
 function initCalculator() {
   if (!$('#calculator')) return;
-  $$('[data-calc]').forEach((input) => {
+  $$<HTMLInputElement>('[data-calc]').forEach((input) => {
     input.addEventListener('input', () => {
-      const key = input.dataset.calc;
+      const key = input.dataset.calc as CalcKey | undefined;
       const value = Number(input.value);
-      if (!Number.isFinite(value)) return;
+      if (!key || !Number.isFinite(value)) return;
       calc[key] = value;
       $$('.scenario-btn').forEach((button) => button.classList.remove('active'));
       renderCalc();
     });
     input.addEventListener('change', () => {
-      const key = input.dataset.calc;
+      const key = input.dataset.calc as CalcKey | undefined;
       const value = Number(input.value);
-      if (Number.isFinite(value)) calc[key] = value;
+      if (key && Number.isFinite(value)) calc[key] = value;
       renderCalc();
     });
   });
   $$('.scenario-btn').forEach((button) => {
-    button.addEventListener('click', () => calcPreset(button.dataset.scenario));
+    button.addEventListener('click', () => {
+      if (button.dataset.scenario) calcPreset(button.dataset.scenario);
+    });
   });
   syncCalcInputs();
   renderCalc();
@@ -656,7 +752,7 @@ function initApp() {
       closeSidebar();
     }
   });
-  const pickupSelect = $('#pickupSelect');
+  const pickupSelect = $<HTMLSelectElement>('#pickupSelect');
   if (pickupSelect) {
     pickupSelect.addEventListener('change', () => {
       state.pickup = pickupSelect.value;
@@ -679,96 +775,99 @@ function initApp() {
   }
 }
 
-function handleGlobalClick(event) {
-  const viewButton = event.target.closest('[data-view]');
-  if (viewButton) {
+function handleGlobalClick(event: MouseEvent): void {
+  if (!(event.target instanceof Element)) return;
+  const target = event.target as HTMLElement;
+  const viewButton = target.closest('[data-view]') as HTMLElement | null;
+  if (viewButton?.dataset.view) {
     event.preventDefault();
     showView(viewButton.dataset.view);
     return;
   }
-  const roleTab = event.target.closest('[data-dashboard-role]');
-  if (roleTab) {
+  const roleTab = target.closest('[data-dashboard-role]') as HTMLElement | null;
+  if (roleTab?.dataset.dashboardRole) {
     showView(roleTab.dataset.dashboardRole);
     return;
   }
-  const modalClose = event.target.closest('[data-modal-close]');
+  const modalClose = target.closest('[data-modal-close]') as HTMLElement | null;
   if (modalClose) {
     closeModal();
     return;
   }
-  const actionButton = event.target.closest('[data-action]');
-  if (actionButton) {
+  const actionButton = target.closest('[data-action]') as HTMLElement | null;
+  if (actionButton?.dataset.action) {
     handleAction(actionButton.dataset.action, actionButton);
     return;
   }
-  const pref = event.target.closest('[data-pref]');
-  if (pref) {
+  const pref = target.closest('[data-pref]') as HTMLElement | null;
+  if (pref?.dataset.pref) {
     togglePreference(pref.dataset.pref, pref);
     return;
   }
-  if (event.target.closest('[data-topup-amount]')) {
-    selectTopup(Number(event.target.closest('[data-topup-amount]').dataset.topupAmount), event.target.closest('[data-topup-amount]'));
+  const topupOption = target.closest('[data-topup-amount]') as HTMLElement | null;
+  if (topupOption) {
+    selectTopup(Number(topupOption.dataset.topupAmount), topupOption);
     return;
   }
-  const studentSkip = event.target.closest('[data-student-skip]');
+  const studentSkip = target.closest('[data-student-skip]') as HTMLElement | null;
   if (studentSkip) {
     toggleSkip(Number(studentSkip.dataset.studentSkip));
     return;
   }
-  const studentSwap = event.target.closest('[data-student-swap]');
+  const studentSwap = target.closest('[data-student-swap]') as HTMLElement | null;
   if (studentSwap) {
     openSwapModal(Number(studentSwap.dataset.studentSwap));
     return;
   }
-  const scanButton = event.target.closest('[data-kitchen-scan]');
+  const scanButton = target.closest('[data-kitchen-scan]') as HTMLElement | null;
   if (scanButton) {
     scanNextOrder();
     return;
   }
-  const wasteButton = event.target.closest('[data-kitchen-waste]');
+  const wasteButton = target.closest('[data-kitchen-waste]') as HTMLElement | null;
   if (wasteButton) {
     logWaste();
     return;
   }
-  const invButton = event.target.closest('[data-inv-key]');
-  if (invButton) {
-    adjustInventory(invButton.dataset.invKey, Number(invButton.dataset.invDir));
+  const invButton = target.closest('[data-inv-key]') as HTMLElement | null;
+  if (invButton?.dataset.invKey) {
+    adjustInventory(invButton.dataset.invKey, Number(invButton.dataset.invDir || 0));
     return;
   }
-  const riderHandover = event.target.closest('[data-rider-handover]');
+  const riderHandover = target.closest('[data-rider-handover]') as HTMLElement | null;
   if (riderHandover) {
     openHandoverModal(Number(riderHandover.dataset.riderHandover));
     return;
   }
-  const riderIssue = event.target.closest('[data-rider-issue]');
+  const riderIssue = target.closest('[data-rider-issue]') as HTMLElement | null;
   if (riderIssue) {
     openIssueModal(Number(riderIssue.dataset.riderIssue));
     return;
   }
-  const riderAction = event.target.closest('[data-rider-action]');
-  if (riderAction) {
+  const riderAction = target.closest('[data-rider-action]') as HTMLElement | null;
+  if (riderAction?.dataset.riderAction) {
     handleRiderAction(riderAction.dataset.riderAction, riderAction);
     return;
   }
-  const adminRange = event.target.closest('[data-admin-range]');
+  const adminRange = target.closest('[data-admin-range]') as HTMLElement | null;
   if (adminRange) {
     state.adminRange = Number(adminRange.dataset.adminRange);
     saveState();
     renderAdmin();
     return;
   }
-  const adminAction = event.target.closest('[data-admin-action]');
+  const adminAction = target.closest('[data-admin-action]') as HTMLElement | null;
   if (adminAction) {
     toast(adminAction.dataset.adminAction === 'export' ? 'Night report exported in the production product. Demo only.' : 'Action simulated for this prototype.');
     return;
   }
-  if (event.target.closest('[data-action="print"]')) {
+  if (target.closest('[data-action="print"]')) {
     window.print();
     return;
   }
 }
 
-function handleAction(action, button) {
+function handleAction(action: string, button?: HTMLElement): void {
   if (action === 'print') {
     window.print();
   } else if (action === 'open-pass') {
@@ -805,7 +904,7 @@ function resetDemo() {
 }
 
 /* ------------------------- dashboard controller ------------------------- */
-function renderDashboard(role = dashboardRole) {
+function renderDashboard(role: DashboardRole = dashboardRole): void {
   dashboardRole = role;
   $$('.role-tab').forEach((tab) => tab.classList.toggle('active', tab.dataset.dashboardRole === role));
   const canvas = $('#dashboardCanvas');
@@ -817,7 +916,13 @@ function renderDashboard(role = dashboardRole) {
   $$('.nav-role').forEach((link) => link.classList.toggle('active', link.dataset.role === role));
 }
 
-function dashboardHeading({ kicker, title, sub, actions = '', profileHtml = '' }) {
+function dashboardHeading({ kicker, title, sub, actions = '', profileHtml = '' }: {
+  kicker: string;
+  title: string;
+  sub: string;
+  actions?: string;
+  profileHtml?: string;
+}): string {
   return `<div class="dash-head">
     <div>
       <p class="dash-kicker">${kicker}</p>
@@ -1078,7 +1183,7 @@ function openTopupModal() {
   $('#topupConfirm')?.addEventListener('click', () => confirmTopup());
 }
 
-function selectTopup(amount, button) {
+function selectTopup(amount: number, button: HTMLElement): void {
   topupSelected = amount;
   $$('.topup-option').forEach((el) => el.classList.toggle('active', Number(el.dataset.topupAmount) === amount));
   const after = $('#topupAfter');
@@ -1119,7 +1224,7 @@ function openPauseModal() {
     </div>
   `);
   $('#pauseConfirm')?.addEventListener('click', () => {
-    const days = Number($('input[name="pauseLength"]:checked')?.value || 2);
+    const days = Number($<HTMLInputElement>('input[name="pauseLength"]:checked')?.value || 2);
     state.plan.pausedUntil = dateKey(addDays(TODAY, days));
     saveState();
     closeModal();
@@ -1128,7 +1233,7 @@ function openPauseModal() {
   });
 }
 
-function openSwapModal(offset) {
+function openSwapModal(offset: number): void {
   if (offset <= 1) { toast('Tomorrow is already locked. Choose Friday or later.', 'error'); return; }
   const date = addDays(TODAY, offset);
   const current = menuForDay(offset);
@@ -1151,7 +1256,7 @@ function openSwapModal(offset) {
     </div>
   `);
   $('#swapConfirm')?.addEventListener('click', () => {
-    const selected = Number($('input[name="swapItem"]:checked')?.value);
+    const selected = Number($<HTMLInputElement>('input[name="swapItem"]:checked')?.value);
     if (!Number.isFinite(selected)) return;
     state.overrides[dateKey(date)] = selected;
     saveState();
@@ -1161,7 +1266,7 @@ function openSwapModal(offset) {
   });
 }
 
-function toggleSkip(offset) {
+function toggleSkip(offset: number): void {
   if (offset <= 1) {
     toast('That meal is already locked and paid. The cutoff has passed.', 'error');
     return;
@@ -1180,7 +1285,7 @@ function toggleSkip(offset) {
   renderStudent();
 }
 
-function togglePreference(pref, button) {
+function togglePreference(pref: string, button: HTMLElement): void {
   const index = state.diet.indexOf(pref);
   if (index >= 0) state.diet.splice(index, 1);
   else state.diet.push(pref);
@@ -1335,7 +1440,7 @@ function scanNextOrder() {
   toast(`Order #${code} verified. 1 bag added to the Ganga route.`);
 }
 
-function adjustInventory(key, dir) {
+function adjustInventory(key: string, dir: number): void {
   const item = state.kitchen.inventory[key];
   if (!item) return;
   item.qty = Math.max(0, Number((item.qty + dir * (item.unit === 'pcs' ? 10 : 1)).toFixed(1)));
@@ -1368,14 +1473,14 @@ function renderRider() {
   const progress = (done / stops.length) * 100;
   const nextIndex = stops.findIndex((stop) => stop.status === 'next');
   const offline = state.rider.offline;
-  const mapStatus = (index) => {
+  const mapStatus = (index: number): string => {
     const stop = stops[index];
     if (stop.status === 'done') return 'done';
     if (stop.status === 'next') return 'next';
     if (stop.status === 'exception') return 'exception';
     return 'pending';
   };
-  const pin = (x, y, index) => `<circle class="route-pin ${mapStatus(index) === 'done' ? 'done' : mapStatus(index) === 'next' ? 'next' : ''}" cx="${x}" cy="${y}" r="8"></circle><text class="route-label" x="${x + 12}" y="${y + 3}">${esc(stops[index].label)}</text>`;
+  const pin = (x: number, y: number, index: number): string => `<circle class="route-pin ${mapStatus(index) === 'done' ? 'done' : mapStatus(index) === 'next' ? 'next' : ''}" cx="${x}" cy="${y}" r="8"></circle><text class="route-label" x="${x + 12}" y="${y + 3}">${esc(stops[index].label)}</text>`;
   const stopRows = stops.map((stop, index) => {
     const statusLabel = stop.status === 'done' ? 'Delivered' : stop.status === 'next' ? 'Next stop' : stop.status === 'exception' ? 'Exception' : 'Queued';
     const statusCls = stop.status === 'done' ? 'status-success' : stop.status === 'next' ? 'status-live' : stop.status === 'exception' ? 'status-danger' : 'status-muted';
@@ -1462,7 +1567,7 @@ function renderRider() {
   </div>`;
 }
 
-function openHandoverModal(index) {
+function openHandoverModal(index: number): void {
   const stop = state.rider.stops[index];
   if (!stop) return;
   if (stop.status === 'done') { toast('This stop is already complete.', 'info'); return; }
@@ -1500,7 +1605,7 @@ function openHandoverModal(index) {
       scanPanel.innerHTML = `${icon('check')}<strong>QR verified</strong><span>Signed pass accepted for order #CMK-${orderCode}. Ready to confirm.</span>`;
     }
   });
-  const digits = $$('.otp-digit');
+  const digits = $$<HTMLInputElement>('.otp-digit');
   digits.forEach((input, i) => {
     input.addEventListener('input', () => {
       input.value = input.value.replace(/\D/g, '').slice(0, 1);
@@ -1532,7 +1637,7 @@ function openHandoverModal(index) {
   });
 }
 
-function openIssueModal(index) {
+function openIssueModal(index: number): void {
   const stop = state.rider.stops[index];
   if (!stop) return;
   openModal(`
@@ -1557,7 +1662,7 @@ function openIssueModal(index) {
     </div>
   `);
   $('#issueConfirm')?.addEventListener('click', () => {
-    const reason = $('input[name="handoverIssue"]:checked')?.value || 'Other';
+    const reason = $<HTMLInputElement>('input[name="handoverIssue"]:checked')?.value || 'Other';
     stop.status = 'exception';
     stop.failureReason = reason;
     saveState();
@@ -1589,7 +1694,7 @@ function handleRiderAction(action: string, button?: HTMLElement) {
 /* ------------------------- admin ------------------------- */
 const DEMAND_30 = [42, 48, 45, 51, 58, 62, 61, 68, 72, 66, 75, 78, 74, 82, 88, 84, 91, 96, 94, 102, 108, 111, 106, 118, 124, 121, 130, 136, 142, 146];
 
-function demandChartMarkup(range) {
+function demandChartMarkup(range: number): string {
   const data = DEMAND_30.slice(-range);
   const width = 720;
   const height = 210;
@@ -1600,7 +1705,7 @@ function demandChartMarkup(range) {
   const usableH = height - pad.t - pad.b;
   const barStep = usableW / data.length;
   const barW = Math.max(5, barStep * 0.58);
-  const Y = (value) => pad.t + usableH - (value / maxY) * usableH;
+  const Y = (value: number): number => pad.t + usableH - (value / maxY) * usableH;
   const targetY = Y(target);
   let grid = '';
   [0, 50, 100, 150].forEach((v) => {
@@ -1725,14 +1830,15 @@ function renderAdmin() {
 }
 
 /* ------------------------- global change handlers ------------------------- */
-function handleGlobalChange(event) {
+function handleGlobalChange(event: Event): void {
+  if (!(event.target instanceof HTMLElement)) return;
   if (event.target.id === 'pickupSelect') {
-    state.pickup = event.target.value;
+    state.pickup = (event.target as HTMLSelectElement).value;
     saveState();
     toast('Pickup point updated for the next unlocked meal.');
   }
   if (event.target.id === 'riderOffline') {
-    state.rider.offline = event.target.checked;
+    state.rider.offline = (event.target as HTMLInputElement).checked;
     saveState();
     renderRider();
     toast(state.rider.offline ? 'Offline mode on. QR checks are cached; events will queue.' : 'Online again. Queued events would sync now.', 'info');

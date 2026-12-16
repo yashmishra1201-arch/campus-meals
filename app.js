@@ -1,3 +1,4 @@
+"use strict";
 /* =========================================================
    CAMPUS MIDNIGHT KITCHEN - application logic
    A self-contained TypeScript simulation + explanatory calculator.
@@ -6,7 +7,16 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 const icon = (name, cls = '') => `<svg class="icon ${cls}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
-const esc = (value) => String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const esc = (value) => {
+    const entities = {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    };
+    return String(value).replace(/[&<>"']/g, (ch) => entities[ch] || ch);
+};
 const INR0 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
 const INR2 = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const round2 = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
@@ -220,7 +230,7 @@ function menuForDay(dayOffset) {
         const override = state.overrides[key];
         if (typeof override === 'number' && MENU_CATALOG[override])
             return MENU_CATALOG[override];
-        if (override && override.name)
+        if (typeof override === 'object')
             return override;
     }
     return MENU_CATALOG[dayOffset % MENU_CATALOG.length];
@@ -271,7 +281,7 @@ function showView(requested, options = {}) {
         return;
     if (isRole) {
         dashboardRole = requested;
-        renderDashboard(requested);
+        renderDashboard(dashboardRole);
     }
     $$('.view').forEach((el) => el.classList.toggle('active', el === target));
     $$('.nav-link').forEach((link) => {
@@ -280,7 +290,9 @@ function showView(requested, options = {}) {
         link.classList.toggle('active', active);
     });
     const meta = VIEW_META[requested] || VIEW_META.overview;
-    $('#crumbTitle').textContent = meta.crumb;
+    const crumbTitle = $('#crumbTitle');
+    if (crumbTitle)
+        crumbTitle.textContent = meta.crumb;
     document.title = meta.title;
     if (options.updateHash !== false) {
         const hash = isRole ? requested : requested;
@@ -291,15 +303,15 @@ function showView(requested, options = {}) {
         window.scrollTo({ top: 0, behavior: 'auto' });
 }
 function closeSidebar() {
-    $('#sidebar').classList.remove('open');
-    $('#sidebarScrim').classList.remove('open');
+    $('#sidebar')?.classList.remove('open');
+    $('#sidebarScrim')?.classList.remove('open');
 }
 function openSidebar() {
-    $('#sidebar').classList.add('open');
-    $('#sidebarScrim').classList.add('open');
+    $('#sidebar')?.classList.add('open');
+    $('#sidebarScrim')?.classList.add('open');
 }
 function toggleSidebar() {
-    if ($('#sidebar').classList.contains('open'))
+    if ($('#sidebar')?.classList.contains('open'))
         closeSidebar();
     else
         openSidebar();
@@ -312,11 +324,14 @@ function toast(message, type = 'success') {
         return;
     el.innerHTML = `${icon(type === 'error' ? 'alert' : type === 'info' ? 'info' : 'check')}<span>${esc(message)}</span>`;
     el.classList.add('show');
-    clearTimeout(toastTimer);
+    if (toastTimer !== null)
+        clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.remove('show'), 3600);
 }
 function openModal(html, className = '') {
     const root = $('#modalRoot');
+    if (!root)
+        return;
     root.innerHTML = `<div class="modal ${className}" role="dialog" aria-modal="true">${html}</div>`;
     root.classList.add('open');
     root.setAttribute('aria-hidden', 'false');
@@ -448,8 +463,8 @@ function calcPreset(name) {
 function syncCalcInputs() {
     $$('[data-calc]').forEach((input) => {
         const key = input.dataset.calc;
-        if (Object.prototype.hasOwnProperty.call(calc, key))
-            input.value = calc[key];
+        if (key && Object.prototype.hasOwnProperty.call(calc, key))
+            input.value = String(calc[key]);
     });
     const ids = {
         price: 'priceOut', volume: 'volumeOut', ingredient: 'ingredientOut', packaging: 'packagingOut',
@@ -496,11 +511,15 @@ function renderCalc() {
     if (warning) {
         if (e.profit < 0) {
             warning.hidden = false;
-            warning.querySelector('p').textContent = `At ${calc.volume} meals/day this preset loses ${money(Math.abs(e.profit))} per operating day. It is below the ${Number.isFinite(e.breakEven) ? e.breakEven : '—'}-meal base break-even or carrying an uneconomic cost mix.`;
+            const paragraph = warning.querySelector('p');
+            if (paragraph)
+                paragraph.textContent = `At ${calc.volume} meals/day this preset loses ${money(Math.abs(e.profit))} per operating day. It is below the ${Number.isFinite(e.breakEven) ? e.breakEven : '—'}-meal base break-even or carrying an uneconomic cost mix.`;
         }
         else if (e.extras > 0) {
             warning.hidden = false;
-            warning.querySelector('p').textContent = `Capacity note: above 120 meals/day the model adds ${money(e.extras * 1400)}/day for extra kitchen crew. Node profit already includes this step.`;
+            const paragraph = warning.querySelector('p');
+            if (paragraph)
+                paragraph.textContent = `Capacity note: above 120 meals/day the model adds ${money(e.extras * 1400)}/day for extra kitchen crew. Node profit already includes this step.`;
         }
         else {
             warning.hidden = true;
@@ -616,7 +635,7 @@ function initCalculator() {
         input.addEventListener('input', () => {
             const key = input.dataset.calc;
             const value = Number(input.value);
-            if (!Number.isFinite(value))
+            if (!key || !Number.isFinite(value))
                 return;
             calc[key] = value;
             $$('.scenario-btn').forEach((button) => button.classList.remove('active'));
@@ -625,13 +644,16 @@ function initCalculator() {
         input.addEventListener('change', () => {
             const key = input.dataset.calc;
             const value = Number(input.value);
-            if (Number.isFinite(value))
+            if (key && Number.isFinite(value))
                 calc[key] = value;
             renderCalc();
         });
     });
     $$('.scenario-btn').forEach((button) => {
-        button.addEventListener('click', () => calcPreset(button.dataset.scenario));
+        button.addEventListener('click', () => {
+            if (button.dataset.scenario)
+                calcPreset(button.dataset.scenario);
+        });
     });
     syncCalcInputs();
     renderCalc();
@@ -670,89 +692,93 @@ function initApp() {
     }
 }
 function handleGlobalClick(event) {
-    const viewButton = event.target.closest('[data-view]');
-    if (viewButton) {
+    if (!(event.target instanceof Element))
+        return;
+    const target = event.target;
+    const viewButton = target.closest('[data-view]');
+    if (viewButton?.dataset.view) {
         event.preventDefault();
         showView(viewButton.dataset.view);
         return;
     }
-    const roleTab = event.target.closest('[data-dashboard-role]');
-    if (roleTab) {
+    const roleTab = target.closest('[data-dashboard-role]');
+    if (roleTab?.dataset.dashboardRole) {
         showView(roleTab.dataset.dashboardRole);
         return;
     }
-    const modalClose = event.target.closest('[data-modal-close]');
+    const modalClose = target.closest('[data-modal-close]');
     if (modalClose) {
         closeModal();
         return;
     }
-    const actionButton = event.target.closest('[data-action]');
-    if (actionButton) {
+    const actionButton = target.closest('[data-action]');
+    if (actionButton?.dataset.action) {
         handleAction(actionButton.dataset.action, actionButton);
         return;
     }
-    const pref = event.target.closest('[data-pref]');
-    if (pref) {
+    const pref = target.closest('[data-pref]');
+    if (pref?.dataset.pref) {
         togglePreference(pref.dataset.pref, pref);
         return;
     }
-    if (event.target.closest('[data-topup-amount]')) {
-        selectTopup(Number(event.target.closest('[data-topup-amount]').dataset.topupAmount), event.target.closest('[data-topup-amount]'));
+    const topupOption = target.closest('[data-topup-amount]');
+    if (topupOption) {
+        selectTopup(Number(topupOption.dataset.topupAmount), topupOption);
         return;
     }
-    const studentSkip = event.target.closest('[data-student-skip]');
+    const studentSkip = target.closest('[data-student-skip]');
     if (studentSkip) {
         toggleSkip(Number(studentSkip.dataset.studentSkip));
         return;
     }
-    const studentSwap = event.target.closest('[data-student-swap]');
+    const studentSwap = target.closest('[data-student-swap]');
     if (studentSwap) {
         openSwapModal(Number(studentSwap.dataset.studentSwap));
         return;
     }
-    const scanButton = event.target.closest('[data-kitchen-scan]');
+    const scanButton = target.closest('[data-kitchen-scan]');
     if (scanButton) {
         scanNextOrder();
         return;
     }
-    const wasteButton = event.target.closest('[data-kitchen-waste]');
+    const wasteButton = target.closest('[data-kitchen-waste]');
     if (wasteButton) {
         logWaste();
         return;
     }
-    const invButton = event.target.closest('[data-inv-key]');
-    if (invButton) {
-        adjustInventory(invButton.dataset.invKey, Number(invButton.dataset.invDir));
+    const invButton = target.closest('[data-inv-key]');
+    if (invButton?.dataset.invKey) {
+        adjustInventory(invButton.dataset.invKey, Number(invButton.dataset.invDir || 0));
         return;
     }
-    const riderHandover = event.target.closest('[data-rider-handover]');
+    const riderHandover = target.closest('[data-rider-handover]');
     if (riderHandover) {
         openHandoverModal(Number(riderHandover.dataset.riderHandover));
         return;
     }
-    const riderIssue = event.target.closest('[data-rider-issue]');
+    const riderIssue = target.closest('[data-rider-issue]');
     if (riderIssue) {
         openIssueModal(Number(riderIssue.dataset.riderIssue));
         return;
     }
-    const riderAction = event.target.closest('[data-rider-action]');
-    if (riderAction) {
+    const riderAction = target.closest('[data-rider-action]');
+    if (riderAction?.dataset.riderAction) {
         handleRiderAction(riderAction.dataset.riderAction, riderAction);
         return;
     }
-    const adminRange = event.target.closest('[data-admin-range]');
+    const adminRange = target.closest('[data-admin-range]');
     if (adminRange) {
         state.adminRange = Number(adminRange.dataset.adminRange);
         saveState();
         renderAdmin();
         return;
     }
-    const adminAction = event.target.closest('[data-admin-action]');
+    const adminAction = target.closest('[data-admin-action]');
     if (adminAction) {
         toast(adminAction.dataset.adminAction === 'export' ? 'Night report exported in the production product. Demo only.' : 'Action simulated for this prototype.');
         return;
     }
-    if (event.target.closest('[data-action="print"]')) {
+    if (target.closest('[data-action="print"]')) {
         window.print();
         return;
     }
@@ -1729,6 +1755,8 @@ function renderAdmin() {
 }
 /* ------------------------- global change handlers ------------------------- */
 function handleGlobalChange(event) {
+    if (!(event.target instanceof HTMLElement))
+        return;
     if (event.target.id === 'pickupSelect') {
         state.pickup = event.target.value;
         saveState();
