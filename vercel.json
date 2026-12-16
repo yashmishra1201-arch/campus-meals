@@ -1,1 +1,1 @@
-{"outputDirectory":".","rewrites":[{"source":"/(.*)","destination":"/index.html"}]}
+{"framework":null,"buildCommand":"npm run build","outputDirectory":".","functions":{},"rewrites":[{"source":"/(.*)","destination":"/index.html"}]}
