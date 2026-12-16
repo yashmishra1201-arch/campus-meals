@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.json && tsc -p tsconfig.server.json",
+    "build": "tsc -p tsconfig.json && mkdir -p public/dist-client && cp index.html styles.css public/ && cp dist-client/* public/dist-client/",
     "start": "npm run build && node dist-server/local-server.js"
   },
   "devDependencies": {
