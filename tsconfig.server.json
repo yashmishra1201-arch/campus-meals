@@ -10,7 +10,7 @@
     "noEmitOnError": true,
     "removeComments": false,
     "sourceMap": false,
-    "outDir": "dist-server"
+    "rootDir": "./src", "outDir": "dist-server"
   },
   "include": ["src/server.ts"]
 }
