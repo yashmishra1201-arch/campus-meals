@@ -1,20 +1,19 @@
 /**
- * Campus Midnight Kitchen — tiny zero-dependency static server.
- * Run: node server.js  (or double-click start.bat)
+ * Campus Midnight Kitchen - tiny zero-dependency static server.
+ * Run: npm start (or double-click start.bat)
  * Opens at http://localhost:4173
  */
-'use strict';
+import http, { IncomingMessage, ServerResponse } from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { exec } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
-const http = require('http');
-const fs = require('fs');
-const path = require('path');
-const { exec } = require('child_process');
+const PORT: number = Number(process.env.PORT) || 4173;
+const HOST: string = '127.0.0.1';
+const ROOT: string = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-const PORT = Number(process.env.PORT) || 4173;
-const HOST = '127.0.0.1';
-const ROOT = __dirname;
-
-const MIME = {
+const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -31,10 +30,10 @@ const MIME = {
   '.md': 'text/plain; charset=utf-8'
 };
 
-const server = http.createServer((req, res) => {
-  let urlPath;
+const server = http.createServer((req: IncomingMessage, res: ServerResponse) => {
+  let urlPath: string;
   try {
-    urlPath = decodeURIComponent(new URL(req.url, `http://${req.headers.host}`).pathname);
+    urlPath = decodeURIComponent(new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`).pathname);
   } catch {
     res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
     return res.end('Bad request');
@@ -76,7 +75,7 @@ server.listen(PORT, HOST, () => {
   }
 });
 
-server.on('error', (error) => {
+server.on('error', (error: NodeJS.ErrnoException) => {
   if (error.code === 'EADDRINUSE') {
     console.error(`Port ${PORT} is already in use. Close the other process or run: set PORT=4174 && node server.js`);
   } else {

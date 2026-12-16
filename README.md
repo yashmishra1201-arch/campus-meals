@@ -14,11 +14,12 @@ A complete, locally runnable startup proposal + interactive four-role prototype 
 ### Option B — terminal
 ```bat
 cd campus-midnight-kitchen
-node server.js
+npm install
+npm run start
 ```
 Then visit `http://localhost:4173`.
 
-> No build step, no npm install, no framework, no external assets. Three static files plus a ~90-line Node server.
+> TypeScript source files are compiled locally before the server starts. There is no framework or external asset dependency.
 
 ## What's inside
 
@@ -26,8 +27,10 @@ Then visit `http://localhost:4173`.
 | --- | --- |
 | `index.html` | Full proposal, content, SVG icon sprite and page shell |
 | `styles.css` | Warm editorial design system, responsive layouts, print styles |
-| `app.js` | Navigation, economics calculator, charts and all four dashboards |
-| `server.js` | Zero-dependency static file server on port 4173 |
+| `app.ts` | TypeScript navigation, economics calculator, charts and dashboards |
+| `server.ts` | TypeScript zero-dependency static file server on port 4173 |
+| `app.js` | Browser build generated from `app.ts` |
+| `dist-server/server.js` | Node build generated from `server.ts` |
 | `start.bat` | Windows launcher |
 
 ## The proposal — five sections

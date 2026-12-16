@@ -8,5 +8,5 @@ if errorlevel 1 (
   exit /b 1
 )
 echo Starting Campus Midnight Kitchen on http://localhost:4173 ...
-node server.js
+npm.cmd run start
 pause

@@ -1,536 +1,531 @@
 /* =========================================================
-   CAMPUS MIDNIGHT KITCHEN — application logic
-   A self-contained simulation + explanatory calculator.
+   CAMPUS MIDNIGHT KITCHEN - application logic
+   A self-contained TypeScript simulation + explanatory calculator.
    ========================================================= */
-
-'use strict';
-
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 const icon = (name, cls = '') => `<svg class="icon ${cls}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 const esc = (value) => String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-
 const INR0 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
 const INR2 = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const round2 = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 const money = (value, decimals = 0) => {
-  const n = Number(value) || 0;
-  const sign = n < 0 ? '−' : '';
-  return `${sign}₹${decimals ? INR2.format(Math.abs(n)) : INR0.format(Math.round(Math.abs(n)))}`;
+    const n = Number(value) || 0;
+    const sign = n < 0 ? '−' : '';
+    return `${sign}₹${decimals ? INR2.format(Math.abs(n)) : INR0.format(Math.round(Math.abs(n)))}`;
 };
 const signedMoney = (value, decimals = 0) => {
-  const n = Number(value) || 0;
-  if (n < 0) return money(n, decimals);
-  return `+${money(n, decimals)}`;
+    const n = Number(value) || 0;
+    if (n < 0)
+        return money(n, decimals);
+    return `+${money(n, decimals)}`;
 };
 const pct = (value, decimals = 1) => `${Number(value).toFixed(decimals)}%`;
-
 /* ------------------------- dates ------------------------- */
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const WEEKDAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const TODAY = new Date();
 TODAY.setHours(0, 0, 0, 0);
-
 function addDays(date, days) {
-  const d = new Date(date);
-  d.setDate(d.getDate() + days);
-  return d;
+    const d = new Date(date);
+    d.setDate(d.getDate() + days);
+    return d;
 }
 function dateKey(date) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
 }
 function shortDate(date) {
-  return `${WEEKDAYS[date.getDay()]} ${date.getDate()} ${MONTHS[date.getMonth()]}`;
+    return `${WEEKDAYS[date.getDay()]} ${date.getDate()} ${MONTHS[date.getMonth()]}`;
 }
 function longDate(date) {
-  return `${WEEKDAYS_LONG[date.getDay()]}, ${date.getDate()} ${MONTHS[date.getMonth()]}`;
+    return `${WEEKDAYS_LONG[date.getDay()]}, ${date.getDate()} ${MONTHS[date.getMonth()]}`;
 }
 function dayNumber(date) {
-  return String(date.getDate()).padStart(2, '0');
+    return String(date.getDate()).padStart(2, '0');
 }
 function timeLabel(hours, minutes, meridiem) {
-  return `${hours}:${String(minutes).padStart(2, '0')} ${meridiem}`;
+    return `${hours}:${String(minutes).padStart(2, '0')} ${meridiem}`;
 }
-
 /* ------------------------- data ------------------------- */
 const MENU_CATALOG = [
-  {
-    name: 'Smoky Paneer Bowl',
-    short: 'Paneer Bowl',
-    description: 'Brown rice · charred paneer · mint slaw',
-    meta: 'High protein · 610 kcal',
-    diet: 'veg',
-    allergens: 'Dairy',
-    price: 129,
-    tone: 'orange'
-  },
-  {
-    name: 'Rajma Millet Bowl',
-    short: 'Rajma Bowl',
-    description: 'Slow-cooked rajma · foxtail millet · cucumber',
-    meta: 'Vegan · 520 kcal',
-    diet: 'veg',
-    allergens: 'None',
-    price: 129,
-    tone: 'green'
-  },
-  {
-    name: 'Chilli Garlic Noodles',
-    short: 'Chilli Noodles',
-    description: 'Hakka noodles · peppers · toasted sesame',
-    meta: 'Vegetarian · 580 kcal',
-    diet: 'veg',
-    allergens: 'Wheat · sesame',
-    price: 129,
-    tone: 'red'
-  },
-  {
-    name: 'Paneer Tikka Rice',
-    short: 'Tikka Rice',
-    description: 'Jeera rice · tandoori paneer · onion salad',
-    meta: 'High protein · 590 kcal',
-    diet: 'veg',
-    allergens: 'Dairy',
-    price: 129,
-    tone: 'yellow'
-  },
-  {
-    name: 'Dal Makhani + Rice',
-    short: 'Dal Rice',
-    description: 'Slow dal · jeera rice · pickled onion',
-    meta: 'Vegetarian · 540 kcal',
-    diet: 'veg',
-    allergens: 'Dairy',
-    price: 129,
-    tone: 'brown'
-  },
-  {
-    name: 'Thai Basil Tofu',
-    short: 'Tofu Rice',
-    description: 'Jasmine rice · basil tofu · stir-fried greens',
-    meta: 'Vegan · 500 kcal',
-    diet: 'veg',
-    allergens: 'Soy',
-    price: 129,
-    tone: 'green'
-  }
-];
-
-const PICKUP_POINTS = [
-  { label: 'Ganga Block A · Lobby desk', short: 'Ganga Block A', colour: '#f25c2a' },
-  { label: 'Ganga Block B · Security desk', short: 'Ganga Block B', colour: '#e8b347' },
-  { label: 'Yamuna Gate · Main gate desk', short: 'Yamuna Gate', colour: '#dcefa2' },
-  { label: 'Saraswati Hostel · Mess foyer', short: 'Saraswati', colour: '#8fc9ba' },
-  { label: 'North Gate · Guard room', short: 'North Gate', colour: '#b9a3dc' }
-];
-
-const DEFAULT_STATE = {
-  wallet: 387,
-  plan: {
-    name: '5-night plan',
-    credits: 3,
-    total: 5,
-    pausedUntil: null
-  },
-  pickup: PICKUP_POINTS[0].label,
-  diet: ['Vegetarian', 'High-protein', 'No peanuts'],
-  skipped: [],
-  overrides: {},
-  txns: [
-    { label: 'Meal · tonight', sub: 'Smoky Paneer Bowl', amount: -129, when: 'Yesterday · 8:00 PM', credit: false },
-    { label: 'Meal · tomorrow', sub: 'Rajma Millet Bowl', amount: -129, when: 'Today · 8:00 PM', credit: false },
-    { label: 'Late-delivery refund', sub: '12 Dec meal', amount: 129, when: '12 Dec · 11:32 PM', credit: true },
-    { label: 'Wallet top-up', sub: 'UPI · gateway', amount: 500, when: '10 Dec · 6:12 PM', credit: true }
-  ],
-  kitchen: {
-    verified: 128,
-    wasteKg: 1.8,
-    inventory: {
-      rice: { label: 'Basmati rice', qty: 22, unit: 'kg', par: 18 },
-      paneer: { label: 'Paneer', qty: 14, unit: 'kg', par: 12 },
-      rajma: { label: 'Rajma', qty: 9, unit: 'kg', par: 8 },
-      millet: { label: 'Foxtail millet', qty: 6, unit: 'kg', par: 5 },
-      oil: { label: 'Cooking oil', qty: 4, unit: 'L', par: 8 },
-      boxes: { label: 'Meal boxes', qty: 190, unit: 'pcs', par: 160 }
+    {
+        name: 'Smoky Paneer Bowl',
+        short: 'Paneer Bowl',
+        description: 'Brown rice · charred paneer · mint slaw',
+        meta: 'High protein · 610 kcal',
+        diet: 'veg',
+        allergens: 'Dairy',
+        price: 129,
+        tone: 'orange'
     },
-    scanFeed: [
-      { code: '8421', time: '22:06:14' },
-      { code: '8420', time: '22:05:58' },
-      { code: '8419', time: '22:05:41' }
-    ]
-  },
-  rider: {
-    started: true,
-    offline: false,
-    stops: [
-      { id: 'ganga', label: 'Ganga Block A', detail: 'Lobby desk · 8 meals', meals: 8, eta: '10:24 PM', otp: '482196', status: 'next' },
-      { id: 'yamuna', label: 'Yamuna Gate', detail: 'Main gate desk · 6 meals', meals: 6, eta: '10:41 PM', otp: '731540', status: 'pending' },
-      { id: 'north', label: 'North Gate', detail: 'Guard room · 4 meals', meals: 4, eta: '10:58 PM', otp: '209684', status: 'pending' }
+    {
+        name: 'Rajma Millet Bowl',
+        short: 'Rajma Bowl',
+        description: 'Slow-cooked rajma · foxtail millet · cucumber',
+        meta: 'Vegan · 520 kcal',
+        diet: 'veg',
+        allergens: 'None',
+        price: 129,
+        tone: 'green'
+    },
+    {
+        name: 'Chilli Garlic Noodles',
+        short: 'Chilli Noodles',
+        description: 'Hakka noodles · peppers · toasted sesame',
+        meta: 'Vegetarian · 580 kcal',
+        diet: 'veg',
+        allergens: 'Wheat · sesame',
+        price: 129,
+        tone: 'red'
+    },
+    {
+        name: 'Paneer Tikka Rice',
+        short: 'Tikka Rice',
+        description: 'Jeera rice · tandoori paneer · onion salad',
+        meta: 'High protein · 590 kcal',
+        diet: 'veg',
+        allergens: 'Dairy',
+        price: 129,
+        tone: 'yellow'
+    },
+    {
+        name: 'Dal Makhani + Rice',
+        short: 'Dal Rice',
+        description: 'Slow dal · jeera rice · pickled onion',
+        meta: 'Vegetarian · 540 kcal',
+        diet: 'veg',
+        allergens: 'Dairy',
+        price: 129,
+        tone: 'brown'
+    },
+    {
+        name: 'Thai Basil Tofu',
+        short: 'Tofu Rice',
+        description: 'Jasmine rice · basil tofu · stir-fried greens',
+        meta: 'Vegan · 500 kcal',
+        diet: 'veg',
+        allergens: 'Soy',
+        price: 129,
+        tone: 'green'
+    }
+];
+const PICKUP_POINTS = [
+    { label: 'Ganga Block A · Lobby desk', short: 'Ganga Block A', colour: '#f25c2a' },
+    { label: 'Ganga Block B · Security desk', short: 'Ganga Block B', colour: '#e8b347' },
+    { label: 'Yamuna Gate · Main gate desk', short: 'Yamuna Gate', colour: '#dcefa2' },
+    { label: 'Saraswati Hostel · Mess foyer', short: 'Saraswati', colour: '#8fc9ba' },
+    { label: 'North Gate · Guard room', short: 'North Gate', colour: '#b9a3dc' }
+];
+const DEFAULT_STATE = {
+    wallet: 387,
+    plan: {
+        name: '5-night plan',
+        credits: 3,
+        total: 5,
+        pausedUntil: null
+    },
+    pickup: PICKUP_POINTS[0].label,
+    diet: ['Vegetarian', 'High-protein', 'No peanuts'],
+    skipped: [],
+    overrides: {},
+    txns: [
+        { label: 'Meal · tonight', sub: 'Smoky Paneer Bowl', amount: -129, when: 'Yesterday · 8:00 PM', credit: false },
+        { label: 'Meal · tomorrow', sub: 'Rajma Millet Bowl', amount: -129, when: 'Today · 8:00 PM', credit: false },
+        { label: 'Late-delivery refund', sub: '12 Dec meal', amount: 129, when: '12 Dec · 11:32 PM', credit: true },
+        { label: 'Wallet top-up', sub: 'UPI · gateway', amount: 500, when: '10 Dec · 6:12 PM', credit: true }
     ],
-    batchCode: 'B-204',
-    meals: 18
-  },
-  adminRange: 14
+    kitchen: {
+        verified: 128,
+        wasteKg: 1.8,
+        inventory: {
+            rice: { label: 'Basmati rice', qty: 22, unit: 'kg', par: 18 },
+            paneer: { label: 'Paneer', qty: 14, unit: 'kg', par: 12 },
+            rajma: { label: 'Rajma', qty: 9, unit: 'kg', par: 8 },
+            millet: { label: 'Foxtail millet', qty: 6, unit: 'kg', par: 5 },
+            oil: { label: 'Cooking oil', qty: 4, unit: 'L', par: 8 },
+            boxes: { label: 'Meal boxes', qty: 190, unit: 'pcs', par: 160 }
+        },
+        scanFeed: [
+            { code: '8421', time: '22:06:14' },
+            { code: '8420', time: '22:05:58' },
+            { code: '8419', time: '22:05:41' }
+        ]
+    },
+    rider: {
+        started: true,
+        offline: false,
+        stops: [
+            { id: 'ganga', label: 'Ganga Block A', detail: 'Lobby desk · 8 meals', meals: 8, eta: '10:24 PM', otp: '482196', status: 'next' },
+            { id: 'yamuna', label: 'Yamuna Gate', detail: 'Main gate desk · 6 meals', meals: 6, eta: '10:41 PM', otp: '731540', status: 'pending' },
+            { id: 'north', label: 'North Gate', detail: 'Guard room · 4 meals', meals: 4, eta: '10:58 PM', otp: '209684', status: 'pending' }
+        ],
+        batchCode: 'B-204',
+        meals: 18
+    },
+    adminRange: 14
 };
-
 const STORAGE_KEY = 'campus-midnight-kitchen-demo-v1';
 let state = loadState();
 let dashboardRole = 'student';
-
 function loadState() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return structuredClone(DEFAULT_STATE);
-    const saved = JSON.parse(raw);
-    return {
-      ...structuredClone(DEFAULT_STATE),
-      ...saved,
-      plan: { ...DEFAULT_STATE.plan, ...(saved.plan || {}) },
-      kitchen: { ...DEFAULT_STATE.kitchen, ...(saved.kitchen || {}), inventory: { ...DEFAULT_STATE.kitchen.inventory, ...(saved.kitchen?.inventory || {}) } },
-      rider: { ...DEFAULT_STATE.rider, ...(saved.rider || {}), stops: saved.rider?.stops || structuredClone(DEFAULT_STATE.rider.stops) },
-      txns: saved.txns || structuredClone(DEFAULT_STATE.txns),
-      skipped: saved.skipped || [],
-      overrides: saved.overrides || {}
-    };
-  } catch (error) {
-    return structuredClone(DEFAULT_STATE);
-  }
+    try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw)
+            return structuredClone(DEFAULT_STATE);
+        const saved = JSON.parse(raw);
+        return {
+            ...structuredClone(DEFAULT_STATE),
+            ...saved,
+            plan: { ...DEFAULT_STATE.plan, ...(saved.plan || {}) },
+            kitchen: { ...DEFAULT_STATE.kitchen, ...(saved.kitchen || {}), inventory: { ...DEFAULT_STATE.kitchen.inventory, ...(saved.kitchen?.inventory || {}) } },
+            rider: { ...DEFAULT_STATE.rider, ...(saved.rider || {}), stops: saved.rider?.stops || structuredClone(DEFAULT_STATE.rider.stops) },
+            txns: saved.txns || structuredClone(DEFAULT_STATE.txns),
+            skipped: saved.skipped || [],
+            overrides: saved.overrides || {}
+        };
+    }
+    catch (error) {
+        return structuredClone(DEFAULT_STATE);
+    }
 }
 function saveState() {
-  try {
-    const copy = {
-      wallet: state.wallet,
-      plan: state.plan,
-      pickup: state.pickup,
-      diet: state.diet,
-      skipped: state.skipped,
-      overrides: state.overrides,
-      txns: state.txns,
-      kitchen: state.kitchen,
-      rider: state.rider,
-      adminRange: state.adminRange
-    };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(copy));
-  } catch (error) {
-    /* localStorage can be unavailable on file:// in some browsers; the prototype still works in memory. */
-  }
+    try {
+        const copy = {
+            wallet: state.wallet,
+            plan: state.plan,
+            pickup: state.pickup,
+            diet: state.diet,
+            skipped: state.skipped,
+            overrides: state.overrides,
+            txns: state.txns,
+            kitchen: state.kitchen,
+            rider: state.rider,
+            adminRange: state.adminRange
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(copy));
+    }
+    catch (error) {
+        /* localStorage can be unavailable on file:// in some browsers; the prototype still works in memory. */
+    }
 }
-
 function menuForDay(dayOffset) {
-  const date = addDays(TODAY, dayOffset);
-  const key = dateKey(date);
-  if (Object.prototype.hasOwnProperty.call(state.overrides, key)) {
-    const override = state.overrides[key];
-    if (typeof override === 'number' && MENU_CATALOG[override]) return MENU_CATALOG[override];
-    if (override && override.name) return override;
-  }
-  return MENU_CATALOG[dayOffset % MENU_CATALOG.length];
+    const date = addDays(TODAY, dayOffset);
+    const key = dateKey(date);
+    if (Object.prototype.hasOwnProperty.call(state.overrides, key)) {
+        const override = state.overrides[key];
+        if (typeof override === 'number' && MENU_CATALOG[override])
+            return MENU_CATALOG[override];
+        if (override && override.name)
+            return override;
+    }
+    return MENU_CATALOG[dayOffset % MENU_CATALOG.length];
 }
-
 function isSkipped(dayOffset) {
-  return state.skipped.includes(dateKey(addDays(TODAY, dayOffset)));
+    return state.skipped.includes(dateKey(addDays(TODAY, dayOffset)));
 }
-
 function dayStatus(dayOffset) {
-  if (isSkipped(dayOffset)) return { label: 'Skipped', cls: 'status-muted', locked: false };
-  if (state.plan.pausedUntil && dateKey(addDays(TODAY, dayOffset)) <= state.plan.pausedUntil) {
-    return { label: 'Paused', cls: 'status-muted', locked: true };
-  }
-  if (dayOffset <= 1) return { label: dayOffset === 0 ? 'Out for delivery' : 'Locked', cls: 'status-success', locked: true };
-  return { label: 'Changeable', cls: 'status-live', locked: false };
+    if (isSkipped(dayOffset))
+        return { label: 'Skipped', cls: 'status-muted', locked: false };
+    if (state.plan.pausedUntil && dateKey(addDays(TODAY, dayOffset)) <= state.plan.pausedUntil) {
+        return { label: 'Paused', cls: 'status-muted', locked: true };
+    }
+    if (dayOffset <= 1)
+        return { label: dayOffset === 0 ? 'Out for delivery' : 'Locked', cls: 'status-success', locked: true };
+    return { label: 'Changeable', cls: 'status-live', locked: false };
 }
-
 function cutoffLabel(dayOffset) {
-  if (dayOffset === 0) return 'Locked yesterday · 8:00 PM';
-  if (dayOffset === 1) return 'Locked today · 8:00 PM';
-  const cutoff = addDays(TODAY, dayOffset - 1);
-  const prefix = dayOffset === 2 ? 'Tomorrow' : WEEKDAYS[cutoff.getDay()];
-  return `${prefix} · 8:00 PM cutoff`;
+    if (dayOffset === 0)
+        return 'Locked yesterday · 8:00 PM';
+    if (dayOffset === 1)
+        return 'Locked today · 8:00 PM';
+    const cutoff = addDays(TODAY, dayOffset - 1);
+    const prefix = dayOffset === 2 ? 'Tomorrow' : WEEKDAYS[cutoff.getDay()];
+    return `${prefix} · 8:00 PM cutoff`;
 }
-
 function dietMark(diet) {
-  return `<span class="diet-mark ${diet === 'nonveg' ? 'nonveg' : 'veg'}" aria-label="${diet === 'nonveg' ? 'Non-vegetarian' : 'Vegetarian'}"></span>`;
+    return `<span class="diet-mark ${diet === 'nonveg' ? 'nonveg' : 'veg'}" aria-label="${diet === 'nonveg' ? 'Non-vegetarian' : 'Vegetarian'}"></span>`;
 }
-
 /* ------------------------- navigation ------------------------- */
 const VIEW_META = {
-  overview: { crumb: 'Thesis', title: 'Campus Midnight Kitchen — Thesis' },
-  model: { crumb: 'Model & journey', title: 'Model & journey — Campus Midnight Kitchen' },
-  economics: { crumb: 'Unit economics', title: 'Unit economics — Campus Midnight Kitchen' },
-  tech: { crumb: 'AI & technology', title: 'AI & technology — Campus Midnight Kitchen' },
-  rollout: { crumb: 'Risks & rollout', title: 'Risks & rollout — Campus Midnight Kitchen' },
-  student: { crumb: 'Student app', title: 'Student app — Campus Midnight Kitchen' },
-  kitchen: { crumb: 'Kitchen ops', title: 'Kitchen ops — Campus Midnight Kitchen' },
-  rider: { crumb: 'Rider app', title: 'Rider app — Campus Midnight Kitchen' },
-  admin: { crumb: 'Admin control room', title: 'Admin control room — Campus Midnight Kitchen' }
+    overview: { crumb: 'Thesis', title: 'Campus Midnight Kitchen — Thesis' },
+    model: { crumb: 'Model & journey', title: 'Model & journey — Campus Midnight Kitchen' },
+    economics: { crumb: 'Unit economics', title: 'Unit economics — Campus Midnight Kitchen' },
+    tech: { crumb: 'AI & technology', title: 'AI & technology — Campus Midnight Kitchen' },
+    rollout: { crumb: 'Risks & rollout', title: 'Risks & rollout — Campus Midnight Kitchen' },
+    student: { crumb: 'Student app', title: 'Student app — Campus Midnight Kitchen' },
+    kitchen: { crumb: 'Kitchen ops', title: 'Kitchen ops — Campus Midnight Kitchen' },
+    rider: { crumb: 'Rider app', title: 'Rider app — Campus Midnight Kitchen' },
+    admin: { crumb: 'Admin control room', title: 'Admin control room — Campus Midnight Kitchen' }
 };
 const ROLE_VIEWS = ['student', 'kitchen', 'rider', 'admin'];
-
 function showView(requested, options = {}) {
-  const isRole = ROLE_VIEWS.includes(requested);
-  const view = isRole ? 'dashboard' : requested;
-  const target = document.getElementById(`view-${view}`);
-  if (!target) return;
-
-  if (isRole) {
-    dashboardRole = requested;
-    renderDashboard(requested);
-  }
-
-  $$('.view').forEach((el) => el.classList.toggle('active', el === target));
-  $$('.nav-link').forEach((link) => {
-    const isDashboard = link.classList.contains('nav-role');
-    const active = isDashboard ? link.dataset.role === requested : (!isRole && link.dataset.view === requested);
-    link.classList.toggle('active', active);
-  });
-
-  const meta = VIEW_META[requested] || VIEW_META.overview;
-  $('#crumbTitle').textContent = meta.crumb;
-  document.title = meta.title;
-
-  if (options.updateHash !== false) {
-    const hash = isRole ? requested : requested;
-    history.replaceState(null, '', `#${hash}`);
-  }
-  closeSidebar();
-  if (!options.keepScroll) window.scrollTo({ top: 0, behavior: 'auto' });
+    const isRole = ROLE_VIEWS.includes(requested);
+    const view = isRole ? 'dashboard' : requested;
+    const target = document.getElementById(`view-${view}`);
+    if (!target)
+        return;
+    if (isRole) {
+        dashboardRole = requested;
+        renderDashboard(requested);
+    }
+    $$('.view').forEach((el) => el.classList.toggle('active', el === target));
+    $$('.nav-link').forEach((link) => {
+        const isDashboard = link.classList.contains('nav-role');
+        const active = isDashboard ? link.dataset.role === requested : (!isRole && link.dataset.view === requested);
+        link.classList.toggle('active', active);
+    });
+    const meta = VIEW_META[requested] || VIEW_META.overview;
+    $('#crumbTitle').textContent = meta.crumb;
+    document.title = meta.title;
+    if (options.updateHash !== false) {
+        const hash = isRole ? requested : requested;
+        history.replaceState(null, '', `#${hash}`);
+    }
+    closeSidebar();
+    if (!options.keepScroll)
+        window.scrollTo({ top: 0, behavior: 'auto' });
 }
-
 function closeSidebar() {
-  $('#sidebar').classList.remove('open');
-  $('#sidebarScrim').classList.remove('open');
+    $('#sidebar').classList.remove('open');
+    $('#sidebarScrim').classList.remove('open');
 }
-
 function openSidebar() {
-  $('#sidebar').classList.add('open');
-  $('#sidebarScrim').classList.add('open');
+    $('#sidebar').classList.add('open');
+    $('#sidebarScrim').classList.add('open');
 }
-
 function toggleSidebar() {
-  if ($('#sidebar').classList.contains('open')) closeSidebar();
-  else openSidebar();
+    if ($('#sidebar').classList.contains('open'))
+        closeSidebar();
+    else
+        openSidebar();
 }
-
 /* ------------------------- toast & modal ------------------------- */
 let toastTimer = null;
 function toast(message, type = 'success') {
-  const el = $('#toast');
-  if (!el) return;
-  el.innerHTML = `${icon(type === 'error' ? 'alert' : type === 'info' ? 'info' : 'check')}<span>${esc(message)}</span>`;
-  el.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 3600);
+    const el = $('#toast');
+    if (!el)
+        return;
+    el.innerHTML = `${icon(type === 'error' ? 'alert' : type === 'info' ? 'info' : 'check')}<span>${esc(message)}</span>`;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 3600);
 }
-
 function openModal(html, className = '') {
-  const root = $('#modalRoot');
-  root.innerHTML = `<div class="modal ${className}" role="dialog" aria-modal="true">${html}</div>`;
-  root.classList.add('open');
-  root.setAttribute('aria-hidden', 'false');
-  document.body.classList.add('modal-open');
-  const focusable = root.querySelector('button, input, select, textarea, [href]');
-  if (focusable) setTimeout(() => focusable.focus(), 50);
-  root.addEventListener('click', (event) => {
-    if (event.target === root) closeModal();
-  }, { once: true });
+    const root = $('#modalRoot');
+    root.innerHTML = `<div class="modal ${className}" role="dialog" aria-modal="true">${html}</div>`;
+    root.classList.add('open');
+    root.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('modal-open');
+    const focusable = root.querySelector('button, input, select, textarea, [href]');
+    if (focusable)
+        setTimeout(() => focusable.focus(), 50);
+    root.addEventListener('click', (event) => {
+        if (event.target === root)
+            closeModal();
+    }, { once: true });
 }
-
 function closeModal() {
-  const root = $('#modalRoot');
-  if (!root) return;
-  root.classList.remove('open');
-  root.setAttribute('aria-hidden', 'true');
-  root.innerHTML = '';
-  document.body.classList.remove('modal-open');
+    const root = $('#modalRoot');
+    if (!root)
+        return;
+    root.classList.remove('open');
+    root.setAttribute('aria-hidden', 'true');
+    root.innerHTML = '';
+    document.body.classList.remove('modal-open');
 }
-
 function qrMarkup(seed = 'CMK-8421', size = 13) {
-  const cells = [];
-  let h = 2166136261;
-  for (let i = 0; i < seed.length; i++) {
-    h ^= seed.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  const rnd = () => {
-    h ^= h << 13; h ^= h >>> 17; h ^= h << 5;
-    return (h >>> 0) / 4294967295;
-  };
-  const inFinder = (r, c) => {
-    const zones = [[0, 0], [0, size - 5], [size - 5, 0]];
-    return zones.some(([rr, cc]) => r >= rr && r < rr + 5 && c >= cc && c < cc + 5);
-  };
-  const finderOn = (r, c) => {
-    for (const [rr, cc] of [[0, 0], [0, size - 5], [size - 5, 0]]) {
-      const dr = r - rr;
-      const dc = c - cc;
-      if (dr >= 0 && dr < 5 && dc >= 0 && dc < 5) {
-        return dr === 0 || dr === 4 || dc === 0 || dc === 4 || (dr >= 2 && dr <= 2 && dc >= 2 && dc <= 2);
-      }
+    const cells = [];
+    let h = 2166136261;
+    for (let i = 0; i < seed.length; i++) {
+        h ^= seed.charCodeAt(i);
+        h = Math.imul(h, 16777619);
     }
-    return false;
-  };
-  for (let r = 0; r < size; r++) {
-    for (let c = 0; c < size; c++) {
-      let on;
-      if (inFinder(r, c)) on = finderOn(r, c);
-      else {
-        const timing = r === 6 || c === 6;
-        on = timing ? (r + c) % 2 === 0 : rnd() > 0.48;
-      }
-      cells.push(`<span class="${on ? 'on' : ''}"></span>`);
+    const rnd = () => {
+        h ^= h << 13;
+        h ^= h >>> 17;
+        h ^= h << 5;
+        return (h >>> 0) / 4294967295;
+    };
+    const inFinder = (r, c) => {
+        const zones = [[0, 0], [0, size - 5], [size - 5, 0]];
+        return zones.some(([rr, cc]) => r >= rr && r < rr + 5 && c >= cc && c < cc + 5);
+    };
+    const finderOn = (r, c) => {
+        for (const [rr, cc] of [[0, 0], [0, size - 5], [size - 5, 0]]) {
+            const dr = r - rr;
+            const dc = c - cc;
+            if (dr >= 0 && dr < 5 && dc >= 0 && dc < 5) {
+                return dr === 0 || dr === 4 || dc === 0 || dc === 4 || (dr >= 2 && dr <= 2 && dc >= 2 && dc <= 2);
+            }
+        }
+        return false;
+    };
+    for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+            let on;
+            if (inFinder(r, c))
+                on = finderOn(r, c);
+            else {
+                const timing = r === 6 || c === 6;
+                on = timing ? (r + c) % 2 === 0 : rnd() > 0.48;
+            }
+            cells.push(`<span class="${on ? 'on' : ''}"></span>`);
+        }
     }
-  }
-  return `<div class="qr-art" role="img" aria-label="Demo handover QR code">${cells.join('')}</div>`;
+    return `<div class="qr-art" role="img" aria-label="Demo handover QR code">${cells.join('')}</div>`;
 }
-
 /* ------------------------- economy calculator ------------------------- */
 const CALC_DEFAULTS = {
-  price: 129,
-  volume: 100,
-  ingredient: 46,
-  packaging: 9,
-  delivery: 16,
-  fixed: 2200,
-  wastage: 4,
-  kitchenVar: 4,
-  support: 4,
-  gateway: 2.36,
-  gst: 5,
-  opDays: 26
+    price: 129,
+    volume: 100,
+    ingredient: 46,
+    packaging: 9,
+    delivery: 16,
+    fixed: 2200,
+    wastage: 4,
+    kitchenVar: 4,
+    support: 4,
+    gateway: 2.36,
+    gst: 5,
+    opDays: 26
 };
 let calc = { ...CALC_DEFAULTS };
-
 function computeEconomy(overrides = {}) {
-  const c = { ...calc, ...overrides };
-  // Real invoices settle GST and gateway fees to the paisa. Rounding each line
-  // keeps the calculator exactly consistent with the stated ₹36.82 contribution.
-  const gst = round2(c.price - c.price / (1 + c.gst / 100));
-  const net = round2(c.price - gst);
-  const gatewayFee = round2(c.price * (c.gateway / 100));
-  const variable = round2(c.ingredient + c.packaging + c.wastage + c.kitchenVar + c.delivery + c.support + gatewayFee + gst);
-  const contribution = round2(c.price - variable);
-  const extras = c.volume > 120 ? Math.ceil((c.volume - 120) / 100) : 0;
-  const fixedTotal = c.fixed + extras * 1400;
-  const gross = c.price * c.volume;
-  const totalContribution = contribution * c.volume;
-  const profit = totalContribution - fixedTotal;
-  const margin = gross > 0 ? (profit / gross) * 100 : 0;
-  const breakEven = contribution > 0 ? Math.ceil(c.fixed / contribution) : Infinity;
-  return {
-    ...c,
-    gst, net, gatewayFee, variable, contribution, extras, fixedTotal, gross,
-    totalContribution, profit, margin, breakEven,
-    contributionPct: c.price > 0 ? (contribution / c.price) * 100 : 0
-  };
+    const c = { ...calc, ...overrides };
+    // Real invoices settle GST and gateway fees to the paisa. Rounding each line
+    // keeps the calculator exactly consistent with the stated ₹36.82 contribution.
+    const gst = round2(c.price - c.price / (1 + c.gst / 100));
+    const net = round2(c.price - gst);
+    const gatewayFee = round2(c.price * (c.gateway / 100));
+    const variable = round2(c.ingredient + c.packaging + c.wastage + c.kitchenVar + c.delivery + c.support + gatewayFee + gst);
+    const contribution = round2(c.price - variable);
+    const extras = c.volume > 120 ? Math.ceil((c.volume - 120) / 100) : 0;
+    const fixedTotal = c.fixed + extras * 1400;
+    const gross = c.price * c.volume;
+    const totalContribution = contribution * c.volume;
+    const profit = totalContribution - fixedTotal;
+    const margin = gross > 0 ? (profit / gross) * 100 : 0;
+    const breakEven = contribution > 0 ? Math.ceil(c.fixed / contribution) : Infinity;
+    return {
+        ...c,
+        gst, net, gatewayFee, variable, contribution, extras, fixedTotal, gross,
+        totalContribution, profit, margin, breakEven,
+        contributionPct: c.price > 0 ? (contribution / c.price) * 100 : 0
+    };
 }
-
 function profitAtVolume(volume) {
-  const c = { ...calc, volume };
-  const base = computeEconomy(c);
-  const extras = volume > 120 ? Math.ceil((volume - 120) / 100) : 0;
-  const fixedTotal = calc.fixed + extras * 1400;
-  return base.contribution * volume - fixedTotal;
+    const c = { ...calc, volume };
+    const base = computeEconomy(c);
+    const extras = volume > 120 ? Math.ceil((volume - 120) / 100) : 0;
+    const fixedTotal = calc.fixed + extras * 1400;
+    return base.contribution * volume - fixedTotal;
 }
-
 function calcPreset(name) {
-  if (name === 'lean') {
-    calc = {
-      price: 129, volume: 40, ingredient: 44, packaging: 8, delivery: 14, fixed: 1200,
-      wastage: 4, kitchenVar: 3, support: 3.5, gateway: 2.36, gst: 5, opDays: 26
-    };
-  } else if (name === 'stress') {
-    calc = {
-      price: 129, volume: 100, ingredient: 55, packaging: 10, delivery: 22, fixed: 2400,
-      wastage: 5, kitchenVar: 5, support: 5, gateway: 2.36, gst: 5, opDays: 26
-    };
-  } else {
-    calc = { ...CALC_DEFAULTS };
-  }
-  syncCalcInputs();
-  renderCalc();
-  $$('.scenario-btn').forEach((button) => button.classList.toggle('active', button.dataset.scenario === name));
-}
-
-function syncCalcInputs() {
-  $$('[data-calc]').forEach((input) => {
-    const key = input.dataset.calc;
-    if (Object.prototype.hasOwnProperty.call(calc, key)) input.value = calc[key];
-  });
-  const ids = {
-    price: 'priceOut', volume: 'volumeOut', ingredient: 'ingredientOut', packaging: 'packagingOut',
-    delivery: 'deliveryOut', fixed: 'fixedOut'
-  };
-  Object.entries(ids).forEach(([key, id]) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = key === 'volume' ? calc[key] : INR0.format(calc[key]);
-  });
-}
-
-function renderCalc() {
-  if (!$('#calculator')) return;
-  syncCalcInputs();
-  const e = computeEconomy();
-  const health = e.profit < 0 ? { text: 'Loss-making', cls: 'bad' } : e.contributionPct < 18 ? { text: 'Thin margin', cls: 'warn' } : { text: 'Healthy', cls: '' };
-
-  const set = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
-  set('outContribution', money(e.contribution, 2));
-  set('outContributionPct', pct(e.contributionPct, 1));
-  set('outNet', money(e.net, 2));
-  set('outBreakEven', Number.isFinite(e.breakEven) ? `${e.breakEven} meals` : '—');
-  set('outBreakEvenNote', `base fixed ${money(calc.fixed)}/day`);
-  set('outProfit', signedMoney(e.profit));
-  set('outProfitNote', `at ${calc.volume} meals/day`);
-  set('outMonthly', signedMoney(e.profit * calc.opDays));
-  set('outMargin', pct(e.margin, 1));
-  set('outDaysNote', `${calc.opDays} operating days`);
-  set('outGross', money(e.gross));
-  set('outVariable', money(e.variable * calc.volume));
-  set('outFixed', money(e.fixedTotal));
-
-  const resultHealth = $('#resultHealth');
-  if (resultHealth) { resultHealth.textContent = health.text; resultHealth.className = `result-badge ${health.cls}`; }
-  const contributionBar = $('#contributionBar');
-  if (contributionBar) contributionBar.style.width = `${clamp(e.contributionPct, 0, 100)}%`;
-
-  const warning = $('#calcWarning');
-  if (warning) {
-    if (e.profit < 0) {
-      warning.hidden = false;
-      warning.querySelector('p').textContent = `At ${calc.volume} meals/day this preset loses ${money(Math.abs(e.profit))} per operating day. It is below the ${Number.isFinite(e.breakEven) ? e.breakEven : '—'}-meal base break-even or carrying an uneconomic cost mix.`;
-    } else if (e.extras > 0) {
-      warning.hidden = false;
-      warning.querySelector('p').textContent = `Capacity note: above 120 meals/day the model adds ${money(e.extras * 1400)}/day for extra kitchen crew. Node profit already includes this step.`;
-    } else {
-      warning.hidden = true;
+    if (name === 'lean') {
+        calc = {
+            price: 129, volume: 40, ingredient: 44, packaging: 8, delivery: 14, fixed: 1200,
+            wastage: 4, kitchenVar: 3, support: 3.5, gateway: 2.36, gst: 5, opDays: 26
+        };
     }
-  }
-
-  const receipt = $('#costReceipt');
-  if (receipt) {
-    const lines = [
-      ['GST included in price', e.gst],
-      ['Food + recipe cost', calc.ingredient],
-      ['Packaging', calc.packaging],
-      ['Wastage reserve', calc.wastage],
-      ['Fuel / kitchen consumables', calc.kitchenVar],
-      ['Batch delivery', calc.delivery],
-      ['Payment gateway fee', e.gatewayFee],
-      ['Support / refund reserve', calc.support]
-    ];
-    receipt.innerHTML = lines.map(([label, value]) => `<div class="receipt-line"><span>${label}</span><b>${money(value, 2)}</b></div>`).join('');
-    set('receiptContribution', money(e.contribution, 2));
-  }
-
-  const tableBody = $('#volumeTable tbody');
-  if (tableBody) {
-    tableBody.innerHTML = [40, 60, 100, 200].map((volume) => {
-      const row = computeEconomy({ ...calc, volume });
-      return `<tr>
+    else if (name === 'stress') {
+        calc = {
+            price: 129, volume: 100, ingredient: 55, packaging: 10, delivery: 22, fixed: 2400,
+            wastage: 5, kitchenVar: 5, support: 5, gateway: 2.36, gst: 5, opDays: 26
+        };
+    }
+    else {
+        calc = { ...CALC_DEFAULTS };
+    }
+    syncCalcInputs();
+    renderCalc();
+    $$('.scenario-btn').forEach((button) => button.classList.toggle('active', button.dataset.scenario === name));
+}
+function syncCalcInputs() {
+    $$('[data-calc]').forEach((input) => {
+        const key = input.dataset.calc;
+        if (Object.prototype.hasOwnProperty.call(calc, key))
+            input.value = calc[key];
+    });
+    const ids = {
+        price: 'priceOut', volume: 'volumeOut', ingredient: 'ingredientOut', packaging: 'packagingOut',
+        delivery: 'deliveryOut', fixed: 'fixedOut'
+    };
+    Object.entries(ids).forEach(([key, id]) => {
+        const el = document.getElementById(id);
+        if (el)
+            el.textContent = key === 'volume'
+                ? String(calc[key])
+                : INR0.format(Number(calc[key]));
+    });
+}
+function renderCalc() {
+    if (!$('#calculator'))
+        return;
+    syncCalcInputs();
+    const e = computeEconomy();
+    const health = e.profit < 0 ? { text: 'Loss-making', cls: 'bad' } : e.contributionPct < 18 ? { text: 'Thin margin', cls: 'warn' } : { text: 'Healthy', cls: '' };
+    const set = (id, value) => { const el = document.getElementById(id); if (el)
+        el.textContent = value; };
+    set('outContribution', money(e.contribution, 2));
+    set('outContributionPct', pct(e.contributionPct, 1));
+    set('outNet', money(e.net, 2));
+    set('outBreakEven', Number.isFinite(e.breakEven) ? `${e.breakEven} meals` : '—');
+    set('outBreakEvenNote', `base fixed ${money(calc.fixed)}/day`);
+    set('outProfit', signedMoney(e.profit));
+    set('outProfitNote', `at ${calc.volume} meals/day`);
+    set('outMonthly', signedMoney(e.profit * calc.opDays));
+    set('outMargin', pct(e.margin, 1));
+    set('outDaysNote', `${calc.opDays} operating days`);
+    set('outGross', money(e.gross));
+    set('outVariable', money(e.variable * calc.volume));
+    set('outFixed', money(e.fixedTotal));
+    const resultHealth = $('#resultHealth');
+    if (resultHealth) {
+        resultHealth.textContent = health.text;
+        resultHealth.className = `result-badge ${health.cls}`;
+    }
+    const contributionBar = $('#contributionBar');
+    if (contributionBar)
+        contributionBar.style.width = `${clamp(e.contributionPct, 0, 100)}%`;
+    const warning = $('#calcWarning');
+    if (warning) {
+        if (e.profit < 0) {
+            warning.hidden = false;
+            warning.querySelector('p').textContent = `At ${calc.volume} meals/day this preset loses ${money(Math.abs(e.profit))} per operating day. It is below the ${Number.isFinite(e.breakEven) ? e.breakEven : '—'}-meal base break-even or carrying an uneconomic cost mix.`;
+        }
+        else if (e.extras > 0) {
+            warning.hidden = false;
+            warning.querySelector('p').textContent = `Capacity note: above 120 meals/day the model adds ${money(e.extras * 1400)}/day for extra kitchen crew. Node profit already includes this step.`;
+        }
+        else {
+            warning.hidden = true;
+        }
+    }
+    const receipt = $('#costReceipt');
+    if (receipt) {
+        const lines = [
+            ['GST included in price', e.gst],
+            ['Food + recipe cost', calc.ingredient],
+            ['Packaging', calc.packaging],
+            ['Wastage reserve', calc.wastage],
+            ['Fuel / kitchen consumables', calc.kitchenVar],
+            ['Batch delivery', calc.delivery],
+            ['Payment gateway fee', e.gatewayFee],
+            ['Support / refund reserve', calc.support]
+        ];
+        receipt.innerHTML = lines.map(([label, value]) => `<div class="receipt-line"><span>${label}</span><b>${money(value, 2)}</b></div>`).join('');
+        set('receiptContribution', money(e.contribution, 2));
+    }
+    const tableBody = $('#volumeTable tbody');
+    if (tableBody) {
+        tableBody.innerHTML = [40, 60, 100, 200].map((volume) => {
+            const row = computeEconomy({ ...calc, volume });
+            return `<tr>
         <td>${volume}</td>
         <td>${money(row.gross)}</td>
         <td>${money(row.totalContribution)}</td>
@@ -538,65 +533,65 @@ function renderCalc() {
         <td class="${row.profit < 0 ? 'neg' : 'pos'}">${signedMoney(row.profit)}</td>
         <td class="${row.profit < 0 ? 'neg' : 'pos'}">${signedMoney(row.profit * calc.opDays)}</td>
       </tr>`;
-    }).join('');
-  }
-
-  const base = computeEconomy({ ...calc, volume: 40 });
-  const requiredFixed = base.contribution * 40;
-  const costsExPrice = calc.ingredient + calc.packaging + calc.wastage + calc.kitchenVar + calc.delivery + calc.support;
-  const requiredPrice = (calc.fixed / 40 + costsExPrice) / (1 - calc.gateway / 100 - calc.gst / 100);
-  set('stressFixed', requiredFixed > 0 ? money(requiredFixed) : '—');
-  set('stressPrice', requiredPrice > 0 ? money(requiredPrice) : '—');
-  set('stressVar', requiredPrice > 0 ? money(calc.price - calc.fixed / 40, 0) : '—');
-
-  renderProfitChart();
+        }).join('');
+    }
+    const base = computeEconomy({ ...calc, volume: 40 });
+    const requiredFixed = base.contribution * 40;
+    const costsExPrice = calc.ingredient + calc.packaging + calc.wastage + calc.kitchenVar + calc.delivery + calc.support;
+    const requiredPrice = (calc.fixed / 40 + costsExPrice) / (1 - calc.gateway / 100 - calc.gst / 100);
+    set('stressFixed', requiredFixed > 0 ? money(requiredFixed) : '—');
+    set('stressPrice', requiredPrice > 0 ? money(requiredPrice) : '—');
+    set('stressVar', requiredPrice > 0 ? money(calc.price - calc.fixed / 40, 0) : '—');
+    renderProfitChart();
 }
-
 function renderProfitChart() {
-  const container = $('#profitChart');
-  if (!container) return;
-  const width = 720;
-  const height = 270;
-  const pad = { l: 56, r: 16, t: 18, b: 32 };
-  const volumes = [];
-  for (let v = 20; v <= 240; v += 10) volumes.push(v);
-  const values = volumes.map((v) => ({ v, y: profitAtVolume(v) }));
-  let minY = Math.min(0, ...values.map((p) => p.y));
-  let maxY = Math.max(0, ...values.map((p) => p.y));
-  if (maxY === minY) { maxY += 100; minY -= 100; }
-  const yPad = (maxY - minY) * 0.14;
-  minY -= yPad;
-  maxY += yPad;
-  const X = (v) => pad.l + ((v - 20) / 220) * (width - pad.l - pad.r);
-  const Y = (y) => pad.t + ((maxY - y) / (maxY - minY)) * (height - pad.t - pad.b);
-  const zeroY = Y(0);
-
-  const linePoints = values.map((p) => `${X(p.v).toFixed(1)},${Y(p.y).toFixed(1)}`).join(' ');
-  const areaPoints = `${X(20)},${zeroY} ${linePoints} ${X(240)},${zeroY}`;
-  const ticks = 4;
-  let grid = '';
-  for (let i = 0; i <= ticks; i++) {
-    const y = pad.t + ((height - pad.t - pad.b) / ticks) * i;
-    const value = maxY - ((maxY - minY) / ticks) * i;
-    grid += `<line class="chart-grid-line" x1="${pad.l}" y1="${y}" x2="${width - pad.r}" y2="${y}"></line>`;
-    grid += `<text class="chart-axis-label" x="${pad.l - 9}" y="${y + 2.5}" text-anchor="end">${value === 0 ? '₹0' : `${value < 0 ? '−' : ''}₹${Math.abs(value) >= 1000 ? `${(Math.abs(value) / 1000).toFixed(1)}k` : Math.round(Math.abs(value))}`}</text>`;
-  }
-  let xLabels = '';
-  [20, 60, 100, 140, 180, 220].forEach((v) => {
-    xLabels += `<text class="chart-axis-label" x="${X(v)}" y="${height - 9}" text-anchor="middle">${v}</text>`;
-  });
-  const volumeLabel = `<text class="chart-axis-label" x="${width - pad.r}" y="${height - 9}" text-anchor="end">meals / day</text>`;
-  const markVolumes = [...new Set([40, 60, 100, 200, Number(calc.volume)])].filter((v) => v >= 20 && v <= 240);
-  const markers = markVolumes.map((v) => {
-    const y = profitAtVolume(v);
-    const current = Number(calc.volume) === v;
-    return `<g><title>${v} meals: ${signedMoney(y)} per day</title><circle class="${current ? 'chart-point-current' : 'chart-point'}" cx="${X(v)}" cy="${Y(y)}" r="${current ? 4.2 : 3.2}"></circle>${current ? `<text class="chart-point-label" x="${X(v)}" y="${Y(y) - 9}" text-anchor="middle">${v} meals</text>` : ''}</g>`;
-  }).join('');
-  const currentX = X(Number(calc.volume));
-  const currentY = profitAtVolume(Number(calc.volume));
-  const currentLine = `<line class="chart-current-line" x1="${currentX}" y1="${pad.t}" x2="${currentX}" y2="${height - pad.b}"></line>`;
-
-  container.innerHTML = `<svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet" aria-label="Node profit by daily meal volume">
+    const container = $('#profitChart');
+    if (!container)
+        return;
+    const width = 720;
+    const height = 270;
+    const pad = { l: 56, r: 16, t: 18, b: 32 };
+    const volumes = [];
+    for (let v = 20; v <= 240; v += 10)
+        volumes.push(v);
+    const values = volumes.map((v) => ({ v, y: profitAtVolume(v) }));
+    let minY = Math.min(0, ...values.map((p) => p.y));
+    let maxY = Math.max(0, ...values.map((p) => p.y));
+    if (maxY === minY) {
+        maxY += 100;
+        minY -= 100;
+    }
+    const yPad = (maxY - minY) * 0.14;
+    minY -= yPad;
+    maxY += yPad;
+    const X = (v) => pad.l + ((v - 20) / 220) * (width - pad.l - pad.r);
+    const Y = (y) => pad.t + ((maxY - y) / (maxY - minY)) * (height - pad.t - pad.b);
+    const zeroY = Y(0);
+    const linePoints = values.map((p) => `${X(p.v).toFixed(1)},${Y(p.y).toFixed(1)}`).join(' ');
+    const areaPoints = `${X(20)},${zeroY} ${linePoints} ${X(240)},${zeroY}`;
+    const ticks = 4;
+    let grid = '';
+    for (let i = 0; i <= ticks; i++) {
+        const y = pad.t + ((height - pad.t - pad.b) / ticks) * i;
+        const value = maxY - ((maxY - minY) / ticks) * i;
+        grid += `<line class="chart-grid-line" x1="${pad.l}" y1="${y}" x2="${width - pad.r}" y2="${y}"></line>`;
+        grid += `<text class="chart-axis-label" x="${pad.l - 9}" y="${y + 2.5}" text-anchor="end">${value === 0 ? '₹0' : `${value < 0 ? '−' : ''}₹${Math.abs(value) >= 1000 ? `${(Math.abs(value) / 1000).toFixed(1)}k` : Math.round(Math.abs(value))}`}</text>`;
+    }
+    let xLabels = '';
+    [20, 60, 100, 140, 180, 220].forEach((v) => {
+        xLabels += `<text class="chart-axis-label" x="${X(v)}" y="${height - 9}" text-anchor="middle">${v}</text>`;
+    });
+    const volumeLabel = `<text class="chart-axis-label" x="${width - pad.r}" y="${height - 9}" text-anchor="end">meals / day</text>`;
+    const markVolumes = [...new Set([40, 60, 100, 200, Number(calc.volume)])].filter((v) => v >= 20 && v <= 240);
+    const markers = markVolumes.map((v) => {
+        const y = profitAtVolume(v);
+        const current = Number(calc.volume) === v;
+        return `<g><title>${v} meals: ${signedMoney(y)} per day</title><circle class="${current ? 'chart-point-current' : 'chart-point'}" cx="${X(v)}" cy="${Y(y)}" r="${current ? 4.2 : 3.2}"></circle>${current ? `<text class="chart-point-label" x="${X(v)}" y="${Y(y) - 9}" text-anchor="middle">${v} meals</text>` : ''}</g>`;
+    }).join('');
+    const currentX = X(Number(calc.volume));
+    const currentY = profitAtVolume(Number(calc.volume));
+    const currentLine = `<line class="chart-current-line" x1="${currentX}" y1="${pad.t}" x2="${currentX}" y2="${height - pad.b}"></line>`;
+    container.innerHTML = `<svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet" aria-label="Node profit by daily meal volume">
     <defs>
       <linearGradient id="profitFill" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="#f25c2a" stop-opacity="0.24"></stop>
@@ -614,207 +609,219 @@ function renderProfitChart() {
     ${volumeLabel}
   </svg>`;
 }
-
 function initCalculator() {
-  if (!$('#calculator')) return;
-  $$('[data-calc]').forEach((input) => {
-    input.addEventListener('input', () => {
-      const key = input.dataset.calc;
-      const value = Number(input.value);
-      if (!Number.isFinite(value)) return;
-      calc[key] = value;
-      $$('.scenario-btn').forEach((button) => button.classList.remove('active'));
-      renderCalc();
+    if (!$('#calculator'))
+        return;
+    $$('[data-calc]').forEach((input) => {
+        input.addEventListener('input', () => {
+            const key = input.dataset.calc;
+            const value = Number(input.value);
+            if (!Number.isFinite(value))
+                return;
+            calc[key] = value;
+            $$('.scenario-btn').forEach((button) => button.classList.remove('active'));
+            renderCalc();
+        });
+        input.addEventListener('change', () => {
+            const key = input.dataset.calc;
+            const value = Number(input.value);
+            if (Number.isFinite(value))
+                calc[key] = value;
+            renderCalc();
+        });
     });
-    input.addEventListener('change', () => {
-      const key = input.dataset.calc;
-      const value = Number(input.value);
-      if (Number.isFinite(value)) calc[key] = value;
-      renderCalc();
+    $$('.scenario-btn').forEach((button) => {
+        button.addEventListener('click', () => calcPreset(button.dataset.scenario));
     });
-  });
-  $$('.scenario-btn').forEach((button) => {
-    button.addEventListener('click', () => calcPreset(button.dataset.scenario));
-  });
-  syncCalcInputs();
-  renderCalc();
+    syncCalcInputs();
+    renderCalc();
 }
-
 /* ------------------------- application init ------------------------- */
 function initApp() {
-  const dateEl = $('#demoDateLabel');
-  if (dateEl) dateEl.textContent = `${WEEKDAYS[TODAY.getDay()]} · ${TODAY.getDate()} ${MONTHS[TODAY.getMonth()]} · 10:12 PM`;
-
-  document.addEventListener('click', handleGlobalClick);
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
-      closeModal();
-      closeSidebar();
-    }
-  });
-  const pickupSelect = $('#pickupSelect');
-  if (pickupSelect) {
-    pickupSelect.addEventListener('change', () => {
-      state.pickup = pickupSelect.value;
-      saveState();
-      toast('Pickup point updated for the next unlocked meal.');
+    const dateEl = $('#demoDateLabel');
+    if (dateEl)
+        dateEl.textContent = `${WEEKDAYS[TODAY.getDay()]} · ${TODAY.getDate()} ${MONTHS[TODAY.getMonth()]} · 10:12 PM`;
+    document.addEventListener('click', handleGlobalClick);
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+            closeModal();
+            closeSidebar();
+        }
     });
-  }
-  $('#mobileMenu')?.addEventListener('click', toggleSidebar);
-  $('#sidebarScrim')?.addEventListener('click', closeSidebar);
-  $('#resetDemo')?.addEventListener('click', resetDemo);
-
-  initCalculator();
-  renderDashboard(dashboardRole);
-
-  const hash = window.location.hash.replace('#', '');
-  if (hash && (VIEW_META[hash] || hash === 'dashboard')) {
-    showView(hash === 'dashboard' ? dashboardRole : hash, { updateHash: false });
-  } else {
-    showView('overview', { updateHash: false });
-  }
+    const pickupSelect = $('#pickupSelect');
+    if (pickupSelect) {
+        pickupSelect.addEventListener('change', () => {
+            state.pickup = pickupSelect.value;
+            saveState();
+            toast('Pickup point updated for the next unlocked meal.');
+        });
+    }
+    $('#mobileMenu')?.addEventListener('click', toggleSidebar);
+    $('#sidebarScrim')?.addEventListener('click', closeSidebar);
+    $('#resetDemo')?.addEventListener('click', resetDemo);
+    initCalculator();
+    renderDashboard(dashboardRole);
+    const hash = window.location.hash.replace('#', '');
+    if (hash && (VIEW_META[hash] || hash === 'dashboard')) {
+        showView(hash === 'dashboard' ? dashboardRole : hash, { updateHash: false });
+    }
+    else {
+        showView('overview', { updateHash: false });
+    }
 }
-
 function handleGlobalClick(event) {
-  const viewButton = event.target.closest('[data-view]');
-  if (viewButton) {
-    event.preventDefault();
-    showView(viewButton.dataset.view);
-    return;
-  }
-  const roleTab = event.target.closest('[data-dashboard-role]');
-  if (roleTab) {
-    showView(roleTab.dataset.dashboardRole);
-    return;
-  }
-  const modalClose = event.target.closest('[data-modal-close]');
-  if (modalClose) {
-    closeModal();
-    return;
-  }
-  const actionButton = event.target.closest('[data-action]');
-  if (actionButton) {
-    handleAction(actionButton.dataset.action, actionButton);
-    return;
-  }
-  const pref = event.target.closest('[data-pref]');
-  if (pref) {
-    togglePreference(pref.dataset.pref, pref);
-    return;
-  }
-  if (event.target.closest('[data-topup-amount]')) {
-    selectTopup(Number(event.target.closest('[data-topup-amount]').dataset.topupAmount), event.target.closest('[data-topup-amount]'));
-    return;
-  }
-  const studentSkip = event.target.closest('[data-student-skip]');
-  if (studentSkip) {
-    toggleSkip(Number(studentSkip.dataset.studentSkip));
-    return;
-  }
-  const studentSwap = event.target.closest('[data-student-swap]');
-  if (studentSwap) {
-    openSwapModal(Number(studentSwap.dataset.studentSwap));
-    return;
-  }
-  const scanButton = event.target.closest('[data-kitchen-scan]');
-  if (scanButton) {
-    scanNextOrder();
-    return;
-  }
-  const wasteButton = event.target.closest('[data-kitchen-waste]');
-  if (wasteButton) {
-    logWaste();
-    return;
-  }
-  const invButton = event.target.closest('[data-inv-key]');
-  if (invButton) {
-    adjustInventory(invButton.dataset.invKey, Number(invButton.dataset.invDir));
-    return;
-  }
-  const riderHandover = event.target.closest('[data-rider-handover]');
-  if (riderHandover) {
-    openHandoverModal(Number(riderHandover.dataset.riderHandover));
-    return;
-  }
-  const riderIssue = event.target.closest('[data-rider-issue]');
-  if (riderIssue) {
-    openIssueModal(Number(riderIssue.dataset.riderIssue));
-    return;
-  }
-  const riderAction = event.target.closest('[data-rider-action]');
-  if (riderAction) {
-    handleRiderAction(riderAction.dataset.riderAction, riderAction);
-    return;
-  }
-  const adminRange = event.target.closest('[data-admin-range]');
-  if (adminRange) {
-    state.adminRange = Number(adminRange.dataset.adminRange);
-    saveState();
-    renderAdmin();
-    return;
-  }
-  const adminAction = event.target.closest('[data-admin-action]');
-  if (adminAction) {
-    toast(adminAction.dataset.adminAction === 'export' ? 'Night report exported in the production product. Demo only.' : 'Action simulated for this prototype.');
-    return;
-  }
-  if (event.target.closest('[data-action="print"]')) {
-    window.print();
-    return;
-  }
+    const viewButton = event.target.closest('[data-view]');
+    if (viewButton) {
+        event.preventDefault();
+        showView(viewButton.dataset.view);
+        return;
+    }
+    const roleTab = event.target.closest('[data-dashboard-role]');
+    if (roleTab) {
+        showView(roleTab.dataset.dashboardRole);
+        return;
+    }
+    const modalClose = event.target.closest('[data-modal-close]');
+    if (modalClose) {
+        closeModal();
+        return;
+    }
+    const actionButton = event.target.closest('[data-action]');
+    if (actionButton) {
+        handleAction(actionButton.dataset.action, actionButton);
+        return;
+    }
+    const pref = event.target.closest('[data-pref]');
+    if (pref) {
+        togglePreference(pref.dataset.pref, pref);
+        return;
+    }
+    if (event.target.closest('[data-topup-amount]')) {
+        selectTopup(Number(event.target.closest('[data-topup-amount]').dataset.topupAmount), event.target.closest('[data-topup-amount]'));
+        return;
+    }
+    const studentSkip = event.target.closest('[data-student-skip]');
+    if (studentSkip) {
+        toggleSkip(Number(studentSkip.dataset.studentSkip));
+        return;
+    }
+    const studentSwap = event.target.closest('[data-student-swap]');
+    if (studentSwap) {
+        openSwapModal(Number(studentSwap.dataset.studentSwap));
+        return;
+    }
+    const scanButton = event.target.closest('[data-kitchen-scan]');
+    if (scanButton) {
+        scanNextOrder();
+        return;
+    }
+    const wasteButton = event.target.closest('[data-kitchen-waste]');
+    if (wasteButton) {
+        logWaste();
+        return;
+    }
+    const invButton = event.target.closest('[data-inv-key]');
+    if (invButton) {
+        adjustInventory(invButton.dataset.invKey, Number(invButton.dataset.invDir));
+        return;
+    }
+    const riderHandover = event.target.closest('[data-rider-handover]');
+    if (riderHandover) {
+        openHandoverModal(Number(riderHandover.dataset.riderHandover));
+        return;
+    }
+    const riderIssue = event.target.closest('[data-rider-issue]');
+    if (riderIssue) {
+        openIssueModal(Number(riderIssue.dataset.riderIssue));
+        return;
+    }
+    const riderAction = event.target.closest('[data-rider-action]');
+    if (riderAction) {
+        handleRiderAction(riderAction.dataset.riderAction, riderAction);
+        return;
+    }
+    const adminRange = event.target.closest('[data-admin-range]');
+    if (adminRange) {
+        state.adminRange = Number(adminRange.dataset.adminRange);
+        saveState();
+        renderAdmin();
+        return;
+    }
+    const adminAction = event.target.closest('[data-admin-action]');
+    if (adminAction) {
+        toast(adminAction.dataset.adminAction === 'export' ? 'Night report exported in the production product. Demo only.' : 'Action simulated for this prototype.');
+        return;
+    }
+    if (event.target.closest('[data-action="print"]')) {
+        window.print();
+        return;
+    }
 }
-
 function handleAction(action, button) {
-  if (action === 'print') {
-    window.print();
-  } else if (action === 'open-pass') {
-    openPassModal();
-  } else if (action === 'topup') {
-    openTopupModal();
-  } else if (action === 'pause-plan') {
-    openPauseModal();
-  } else if (action === 'resume-plan') {
-    state.plan.pausedUntil = null;
-    saveState();
-    renderStudent();
-    toast('Plan resumed. Your next scheduled meal is active.');
-  } else if (action === 'support') {
-    toast('Support ticket drafted. In production this opens chat with the campus ops team.', 'info');
-  } else if (action === 'kitchen-print') {
-    window.print();
-  } else if (action === 'report-shortage') {
-    toast('Shortage flagged to the kitchen manager and ops channel.', 'info');
-  } else if (action === 'rider-call') {
-    toast('Calling the student via masked number. Demo action.', 'info');
-  } else if (action === 'admin-export') {
-    toast('Night report exported in the production product. Demo only.', 'info');
-  }
+    if (action === 'print') {
+        window.print();
+    }
+    else if (action === 'open-pass') {
+        openPassModal();
+    }
+    else if (action === 'topup') {
+        openTopupModal();
+    }
+    else if (action === 'pause-plan') {
+        openPauseModal();
+    }
+    else if (action === 'resume-plan') {
+        state.plan.pausedUntil = null;
+        saveState();
+        renderStudent();
+        toast('Plan resumed. Your next scheduled meal is active.');
+    }
+    else if (action === 'support') {
+        toast('Support ticket drafted. In production this opens chat with the campus ops team.', 'info');
+    }
+    else if (action === 'kitchen-print') {
+        window.print();
+    }
+    else if (action === 'report-shortage') {
+        toast('Shortage flagged to the kitchen manager and ops channel.', 'info');
+    }
+    else if (action === 'rider-call') {
+        toast('Calling the student via masked number. Demo action.', 'info');
+    }
+    else if (action === 'admin-export') {
+        toast('Night report exported in the production product. Demo only.', 'info');
+    }
 }
-
 function resetDemo() {
-  const role = dashboardRole;
-  state = structuredClone(DEFAULT_STATE);
-  try { localStorage.removeItem(STORAGE_KEY); } catch (error) { /* noop */ }
-  renderDashboard(role);
-  renderCalc();
-  toast('Demo reset to the seeded operating night.');
+    const role = dashboardRole;
+    state = structuredClone(DEFAULT_STATE);
+    try {
+        localStorage.removeItem(STORAGE_KEY);
+    }
+    catch (error) { /* noop */ }
+    renderDashboard(role);
+    renderCalc();
+    toast('Demo reset to the seeded operating night.');
 }
-
 /* ------------------------- dashboard controller ------------------------- */
 function renderDashboard(role = dashboardRole) {
-  dashboardRole = role;
-  $$('.role-tab').forEach((tab) => tab.classList.toggle('active', tab.dataset.dashboardRole === role));
-  const canvas = $('#dashboardCanvas');
-  if (!canvas) return;
-  if (role === 'kitchen') renderKitchen();
-  else if (role === 'rider') renderRider();
-  else if (role === 'admin') renderAdmin();
-  else renderStudent();
-  $$('.nav-role').forEach((link) => link.classList.toggle('active', link.dataset.role === role));
+    dashboardRole = role;
+    $$('.role-tab').forEach((tab) => tab.classList.toggle('active', tab.dataset.dashboardRole === role));
+    const canvas = $('#dashboardCanvas');
+    if (!canvas)
+        return;
+    if (role === 'kitchen')
+        renderKitchen();
+    else if (role === 'rider')
+        renderRider();
+    else if (role === 'admin')
+        renderAdmin();
+    else
+        renderStudent();
+    $$('.nav-role').forEach((link) => link.classList.toggle('active', link.dataset.role === role));
 }
-
 function dashboardHeading({ kicker, title, sub, actions = '', profileHtml = '' }) {
-  return `<div class="dash-head">
+    return `<div class="dash-head">
     <div>
       <p class="dash-kicker">${kicker}</p>
       <h1>${title}</h1>
@@ -826,60 +833,54 @@ function dashboardHeading({ kicker, title, sub, actions = '', profileHtml = '' }
     </div>
   </div>`;
 }
-
 /* ------------------------- student ------------------------- */
 function studentMarkup() {
-  const current = MENU_CATALOG[0];
-  const delivered = state.rider.stops[0].status === 'done';
-  const activeStop = state.rider.offline ? 'Offline queue' : 'On the way';
-  const pickup = state.pickup;
-  const paused = Boolean(state.plan.pausedUntil);
-  const future = [1, 2, 3, 4, 5].map((offset) => {
-    const date = addDays(TODAY, offset);
-    const item = menuForDay(offset);
-    const status = dayStatus(offset);
-    return { offset, date, item, status };
-  });
-
-  const menuRows = future.map(({ offset, date, item, status }) => {
-    const canChange = !status.locked && (status.label === 'Changeable' || status.label === 'Skipped');
-    const action = status.label === 'Skipped'
-      ? `<button class="mini-btn" data-student-skip="${offset}">Undo</button>`
-      : status.locked || status.label === 'Paused'
-        ? `<button class="mini-btn" disabled>Locked</button>`
-        : `<button class="mini-btn" data-student-swap="${offset}">Swap</button><button class="mini-btn danger" data-student-skip="${offset}">Skip</button>`;
-    return `<div class="menu-row">
+    const current = MENU_CATALOG[0];
+    const delivered = state.rider.stops[0].status === 'done';
+    const activeStop = state.rider.offline ? 'Offline queue' : 'On the way';
+    const pickup = state.pickup;
+    const paused = Boolean(state.plan.pausedUntil);
+    const future = [1, 2, 3, 4, 5].map((offset) => {
+        const date = addDays(TODAY, offset);
+        const item = menuForDay(offset);
+        const status = dayStatus(offset);
+        return { offset, date, item, status };
+    });
+    const menuRows = future.map(({ offset, date, item, status }) => {
+        const canChange = !status.locked && (status.label === 'Changeable' || status.label === 'Skipped');
+        const action = status.label === 'Skipped'
+            ? `<button class="mini-btn" data-student-skip="${offset}">Undo</button>`
+            : status.locked || status.label === 'Paused'
+                ? `<button class="mini-btn" disabled>Locked</button>`
+                : `<button class="mini-btn" data-student-swap="${offset}">Swap</button><button class="mini-btn danger" data-student-skip="${offset}">Skip</button>`;
+        return `<div class="menu-row">
       <div class="menu-day"><span>${WEEKDAYS[date.getDay()]}</span><strong>${date.getDate()}</strong></div>
       <div class="menu-item"><strong>${dietMark(item.diet)}${esc(item.name)}</strong><span>${esc(item.meta)} · ${cutoffLabel(offset)}</span></div>
       <span class="status-pill ${status.cls}">${status.label}</span>
       <div class="menu-actions">${action}</div>
     </div>`;
-  }).join('');
-
-  const txnRows = state.txns.slice(0, 3).map((txn) => `<div class="txn-row">
+    }).join('');
+    const txnRows = state.txns.slice(0, 3).map((txn) => `<div class="txn-row">
       <div><strong>${esc(txn.label)}</strong><span>${esc(txn.when)}</span></div>
       <b class="${txn.amount > 0 ? 'credit' : 'debit'}">${signedMoney(txn.amount)}</b>
     </div>`).join('');
-
-  const historyRows = [-2, -3, -4].map((offset, index) => {
-    const date = addDays(TODAY, offset);
-    const item = MENU_CATALOG[(index + 3) % MENU_CATALOG.length];
-    const status = index === 2 ? '<span class="status-pill status-warn">Refunded</span>' : '<span class="status-pill status-success">Delivered</span>';
-    return `<tr><td>${shortDate(date)}</td><td>${esc(item.name)}</td><td>${status}</td><td>${money(129)}</td></tr>`;
-  }).join('');
-
-  const nextDebitDay = addDays(TODAY, 2);
-  const pausedLabel = paused ? `Plan paused until ${state.plan.pausedUntil}. No debits while paused.` : `Next auto-debit ${money(129)} tomorrow at 8:00 PM for ${shortDate(nextDebitDay)}.`;
-
-  return `<div class="dash-page">
+    const historyRows = [-2, -3, -4].map((offset, index) => {
+        const date = addDays(TODAY, offset);
+        const item = MENU_CATALOG[(index + 3) % MENU_CATALOG.length];
+        const status = index === 2 ? '<span class="status-pill status-warn">Refunded</span>' : '<span class="status-pill status-success">Delivered</span>';
+        return `<tr><td>${shortDate(date)}</td><td>${esc(item.name)}</td><td>${status}</td><td>${money(129)}</td></tr>`;
+    }).join('');
+    const nextDebitDay = addDays(TODAY, 2);
+    const pausedLabel = paused ? `Plan paused until ${state.plan.pausedUntil}. No debits while paused.` : `Next auto-debit ${money(129)} tomorrow at 8:00 PM for ${shortDate(nextDebitDay)}.`;
+    return `<div class="dash-page">
     ${dashboardHeading({
-      kicker: 'Student app · Ganga cluster',
-      title: 'Good evening, <em>Aarav.</em>',
-      sub: paused ? 'Your plan is paused. You can resume any time; the next unlocked meal will be charged at the 8 PM cutoff.' : `Your ${shortDate(TODAY)} dinner is in a batch. ${pausedLabel}`,
-      actions: paused
-        ? `<button class="mini-btn" data-action="resume-plan">Resume plan</button>`
-        : `<button class="mini-btn" data-action="pause-plan">Pause plan</button>`,
-      profileHtml: `<div class="profile-chip"><span class="avatar">A</span><div><strong>Aarav Mehta</strong><span>2nd year · Ganga</span></div></div>`
+        kicker: 'Student app · Ganga cluster',
+        title: 'Good evening, <em>Aarav.</em>',
+        sub: paused ? 'Your plan is paused. You can resume any time; the next unlocked meal will be charged at the 8 PM cutoff.' : `Your ${shortDate(TODAY)} dinner is in a batch. ${pausedLabel}`,
+        actions: paused
+            ? `<button class="mini-btn" data-action="resume-plan">Resume plan</button>`
+            : `<button class="mini-btn" data-action="pause-plan">Pause plan</button>`,
+        profileHtml: `<div class="profile-chip"><span class="avatar">A</span><div><strong>Aarav Mehta</strong><span>2nd year · Ganga</span></div></div>`
     })}
 
     <div class="student-top dash-grid">
@@ -1006,16 +1007,15 @@ function studentMarkup() {
     </div>
   </div>`;
 }
-
 function renderStudent() {
-  const canvas = $('#dashboardCanvas');
-  if (!canvas) return;
-  canvas.innerHTML = studentMarkup();
+    const canvas = $('#dashboardCanvas');
+    if (!canvas)
+        return;
+    canvas.innerHTML = studentMarkup();
 }
-
 function openPassModal() {
-  const delivered = state.rider.stops[0].status === 'done';
-  openModal(`
+    const delivered = state.rider.stops[0].status === 'done';
+    openModal(`
     <div class="modal-head">
       <div><h3>${delivered ? 'Pass used.' : 'Your meal pass.'}</h3><p>${delivered ? 'This order is closed. Nice timing.' : 'Show this QR at Ganga Block A. OTP works if the QR does not scan.'}</p></div>
       <button class="modal-close" data-modal-close aria-label="Close">${icon('x')}</button>
@@ -1045,11 +1045,10 @@ function openPassModal() {
     </div>
   `);
 }
-
 let topupSelected = 200;
 function openTopupModal() {
-  topupSelected = 200;
-  openModal(`
+    topupSelected = 200;
+    openModal(`
     <div class="modal-head">
       <div><h3>Top up meal credits.</h3><p>Hosted gateway checkout. No card details touch our app.</p></div>
       <button class="modal-close" data-modal-close aria-label="Close">${icon('x')}</button>
@@ -1071,31 +1070,30 @@ function openTopupModal() {
       <button class="btn btn-dark" id="topupConfirm">Add ${money(200)}</button>
     </div>
   `);
-  $('#topupConfirm')?.addEventListener('click', () => confirmTopup());
+    $('#topupConfirm')?.addEventListener('click', () => confirmTopup());
 }
-
 function selectTopup(amount, button) {
-  topupSelected = amount;
-  $$('.topup-option').forEach((el) => el.classList.toggle('active', Number(el.dataset.topupAmount) === amount));
-  const after = $('#topupAfter');
-  if (after) after.textContent = money(state.wallet + amount);
-  const confirm = $('#topupConfirm');
-  if (confirm) confirm.textContent = `Add ${money(amount)}`;
+    topupSelected = amount;
+    $$('.topup-option').forEach((el) => el.classList.toggle('active', Number(el.dataset.topupAmount) === amount));
+    const after = $('#topupAfter');
+    if (after)
+        after.textContent = money(state.wallet + amount);
+    const confirm = $('#topupConfirm');
+    if (confirm)
+        confirm.textContent = `Add ${money(amount)}`;
 }
-
 function confirmTopup() {
-  state.wallet += topupSelected;
-  state.txns.unshift({
-    label: 'Wallet top-up', sub: 'UPI · demo gateway', amount: topupSelected, when: `${shortDate(TODAY)} · 10:12 PM`, credit: true
-  });
-  saveState();
-  closeModal();
-  renderStudent();
-  toast(`${money(topupSelected)} added to the meal wallet. Demo payment only.`);
+    state.wallet += topupSelected;
+    state.txns.unshift({
+        label: 'Wallet top-up', sub: 'UPI · demo gateway', amount: topupSelected, when: `${shortDate(TODAY)} · 10:12 PM`, credit: true
+    });
+    saveState();
+    closeModal();
+    renderStudent();
+    toast(`${money(topupSelected)} added to the meal wallet. Demo payment only.`);
 }
-
 function openPauseModal() {
-  openModal(`
+    openModal(`
     <div class="modal-head">
       <div><h3>Pause the plan.</h3><p>No meal is prepared and no debit happens while paused.</p></div>
       <button class="modal-close" data-modal-close aria-label="Close">${icon('x')}</button>
@@ -1114,22 +1112,24 @@ function openPauseModal() {
       <button class="btn btn-dark" id="pauseConfirm">Pause plan</button>
     </div>
   `);
-  $('#pauseConfirm')?.addEventListener('click', () => {
-    const days = Number($('input[name="pauseLength"]:checked')?.value || 2);
-    state.plan.pausedUntil = dateKey(addDays(TODAY, days));
-    saveState();
-    closeModal();
-    renderStudent();
-    toast(`Plan paused through ${shortDate(addDays(TODAY, days))}. No debits while paused.`);
-  });
+    $('#pauseConfirm')?.addEventListener('click', () => {
+        const days = Number($('input[name="pauseLength"]:checked')?.value || 2);
+        state.plan.pausedUntil = dateKey(addDays(TODAY, days));
+        saveState();
+        closeModal();
+        renderStudent();
+        toast(`Plan paused through ${shortDate(addDays(TODAY, days))}. No debits while paused.`);
+    });
 }
-
 function openSwapModal(offset) {
-  if (offset <= 1) { toast('Tomorrow is already locked. Choose Friday or later.', 'error'); return; }
-  const date = addDays(TODAY, offset);
-  const current = menuForDay(offset);
-  const options = MENU_CATALOG.filter((item) => item.name !== current.name).slice(1, 4);
-  openModal(`
+    if (offset <= 1) {
+        toast('Tomorrow is already locked. Choose Friday or later.', 'error');
+        return;
+    }
+    const date = addDays(TODAY, offset);
+    const current = menuForDay(offset);
+    const options = MENU_CATALOG.filter((item) => item.name !== current.name).slice(1, 4);
+    openModal(`
     <div class="modal-head">
       <div><h3>Swap ${WEEKDAYS[date.getDay()]}'s meal.</h3><p>${shortDate(date)} · free before the 8:00 PM cutoff.</p></div>
       <button class="modal-close" data-modal-close aria-label="Close">${icon('x')}</button>
@@ -1146,98 +1146,99 @@ function openSwapModal(offset) {
       <button class="btn btn-dark" id="swapConfirm">Confirm swap</button>
     </div>
   `);
-  $('#swapConfirm')?.addEventListener('click', () => {
-    const selected = Number($('input[name="swapItem"]:checked')?.value);
-    if (!Number.isFinite(selected)) return;
-    state.overrides[dateKey(date)] = selected;
-    saveState();
-    closeModal();
-    renderStudent();
-    toast(`Meal swapped to ${MENU_CATALOG[selected].name}. No extra charge.`);
-  });
+    $('#swapConfirm')?.addEventListener('click', () => {
+        const selected = Number($('input[name="swapItem"]:checked')?.value);
+        if (!Number.isFinite(selected))
+            return;
+        state.overrides[dateKey(date)] = selected;
+        saveState();
+        closeModal();
+        renderStudent();
+        toast(`Meal swapped to ${MENU_CATALOG[selected].name}. No extra charge.`);
+    });
 }
-
 function toggleSkip(offset) {
-  if (offset <= 1) {
-    toast('That meal is already locked and paid. The cutoff has passed.', 'error');
-    return;
-  }
-  const key = dateKey(addDays(TODAY, offset));
-  const index = state.skipped.indexOf(key);
-  if (index >= 0) {
-    state.skipped.splice(index, 1);
-    toast(`${shortDate(addDays(TODAY, offset))} reinstated. It will be charged at the next cutoff if left active.`);
-  } else {
-    state.skipped.push(key);
-    toast(`${shortDate(addDays(TODAY, offset))} skipped. No debit at the 8 PM cutoff.`);
-  }
-  // Skipping does not consume or add wallet money before cutoff. The ledger changes only at the cutoff job.
-  saveState();
-  renderStudent();
+    if (offset <= 1) {
+        toast('That meal is already locked and paid. The cutoff has passed.', 'error');
+        return;
+    }
+    const key = dateKey(addDays(TODAY, offset));
+    const index = state.skipped.indexOf(key);
+    if (index >= 0) {
+        state.skipped.splice(index, 1);
+        toast(`${shortDate(addDays(TODAY, offset))} reinstated. It will be charged at the next cutoff if left active.`);
+    }
+    else {
+        state.skipped.push(key);
+        toast(`${shortDate(addDays(TODAY, offset))} skipped. No debit at the 8 PM cutoff.`);
+    }
+    // Skipping does not consume or add wallet money before cutoff. The ledger changes only at the cutoff job.
+    saveState();
+    renderStudent();
 }
-
 function togglePreference(pref, button) {
-  const index = state.diet.indexOf(pref);
-  if (index >= 0) state.diet.splice(index, 1);
-  else state.diet.push(pref);
-  button.classList.toggle('active', state.diet.includes(pref));
-  saveState();
-  toast(`${pref} ${index >= 0 ? 'removed from' : 'added to'} meal preferences.`);
+    const index = state.diet.indexOf(pref);
+    if (index >= 0)
+        state.diet.splice(index, 1);
+    else
+        state.diet.push(pref);
+    button.classList.toggle('active', state.diet.includes(pref));
+    saveState();
+    toast(`${pref} ${index >= 0 ? 'removed from' : 'added to'} meal preferences.`);
 }
-
 /* ------------------------- kitchen ------------------------- */
 function renderKitchen() {
-  const canvas = $('#dashboardCanvas');
-  if (!canvas) return;
-  const total = 146;
-  const verified = state.kitchen.verified;
-  const awaiting = total - verified;
-  const inventory = state.kitchen.inventory;
-  const lowCount = Object.values(inventory).filter((item) => item.qty < item.par).length;
-  const batches = [
-    { code: 'B-204', route: 'Ganga A + North Gate', meals: 32, rider: 'Imran', status: 'Ready', colour: '#f25c2a' },
-    { code: 'B-205', route: 'Yamuna Gate', meals: 26, rider: 'Meera', status: 'Dispatched', colour: '#dcefa2' },
-    { code: 'B-206', route: 'Saraswati + Tagore', meals: 34, rider: 'Karan', status: 'Dispatched', colour: '#8fc9ba' },
-    { code: 'B-207', route: 'Ganga second loop', meals: 28, rider: 'Imran', status: 'Staged', colour: '#e8b347' },
-    { code: 'B-208', route: 'Day scholars + Yamuna', meals: 26, rider: 'Meera', status: 'Staging', colour: '#b9a3dc' }
-  ];
-  const dishes = [
-    { name: 'Smoky Paneer Bowl', qty: 58, packed: 52, diet: 'veg' },
-    { name: 'Rajma Millet Bowl', qty: 42, packed: 38, diet: 'veg' },
-    { name: 'Chilli Garlic Noodles', qty: 31, packed: 26, diet: 'veg' },
-    { name: 'Chicken Keema Rice', qty: 15, packed: 12, diet: 'nonveg' }
-  ];
-  const scanFeed = state.kitchen.scanFeed.map((scan) => `<div class="scan-line"><span>ORDER #${scan.code} · QR OK</span><b>${scan.time}</b></div>`).join('');
-  const invRows = Object.entries(inventory).map(([key, item]) => {
-    const low = item.qty < item.par;
-    return `<div class="inv-row">
+    const canvas = $('#dashboardCanvas');
+    if (!canvas)
+        return;
+    const total = 146;
+    const verified = state.kitchen.verified;
+    const awaiting = total - verified;
+    const inventory = state.kitchen.inventory;
+    const lowCount = Object.values(inventory).filter((item) => item.qty < item.par).length;
+    const batches = [
+        { code: 'B-204', route: 'Ganga A + North Gate', meals: 32, rider: 'Imran', status: 'Ready', colour: '#f25c2a' },
+        { code: 'B-205', route: 'Yamuna Gate', meals: 26, rider: 'Meera', status: 'Dispatched', colour: '#dcefa2' },
+        { code: 'B-206', route: 'Saraswati + Tagore', meals: 34, rider: 'Karan', status: 'Dispatched', colour: '#8fc9ba' },
+        { code: 'B-207', route: 'Ganga second loop', meals: 28, rider: 'Imran', status: 'Staged', colour: '#e8b347' },
+        { code: 'B-208', route: 'Day scholars + Yamuna', meals: 26, rider: 'Meera', status: 'Staging', colour: '#b9a3dc' }
+    ];
+    const dishes = [
+        { name: 'Smoky Paneer Bowl', qty: 58, packed: 52, diet: 'veg' },
+        { name: 'Rajma Millet Bowl', qty: 42, packed: 38, diet: 'veg' },
+        { name: 'Chilli Garlic Noodles', qty: 31, packed: 26, diet: 'veg' },
+        { name: 'Chicken Keema Rice', qty: 15, packed: 12, diet: 'nonveg' }
+    ];
+    const scanFeed = state.kitchen.scanFeed.map((scan) => `<div class="scan-line"><span>ORDER #${scan.code} · QR OK</span><b>${scan.time}</b></div>`).join('');
+    const invRows = Object.entries(inventory).map(([key, item]) => {
+        const low = item.qty < item.par;
+        return `<div class="inv-row">
       <div class="inv-info"><strong>${esc(item.label)}</strong><span>PAR ${item.par} ${item.unit}${low ? ' · LOW' : ''}</span></div>
       <span class="inv-amount" style="${low ? 'color:var(--red)' : ''}">${item.qty} ${item.unit}</span>
       <div class="inv-controls"><button data-inv-key="${key}" data-inv-dir="-1" aria-label="Reduce ${esc(item.label)}">−</button><button data-inv-key="${key}" data-inv-dir="1" aria-label="Increase ${esc(item.label)}">+</button></div>
     </div>`;
-  }).join('');
-  const batchRows = batches.map((batch) => `<div class="batch-row">
+    }).join('');
+    const batchRows = batches.map((batch) => `<div class="batch-row">
     <span class="pack-color" style="background:${batch.colour}"></span>
     <span class="batch-badge">${batch.code.replace('-', '')}</span>
     <div><strong>${esc(batch.route)} · ${batch.meals} meals</strong><span>${esc(batch.rider)} · ${esc(batch.status)}</span></div>
     <b>${batch.status === 'Dispatched' ? '→' : batch.status === 'Staged' ? 'READY' : 'WAIT'}</b>
   </div>`).join('');
-  const packRows = [
-    { colour: '#f25c2a', point: 'Ganga Block A', count: 42 },
-    { colour: '#dcefa2', point: 'Yamuna Gate', count: 34 },
-    { colour: '#8fc9ba', point: 'Saraswati', count: 28 },
-    { colour: '#e8b347', point: 'Tagore Court', count: 22 },
-    { colour: '#b9a3dc', point: 'North Gate', count: 12 },
-    { colour: '#8a887f', point: 'Day scholars', count: 8 }
-  ].map((row) => `<div class="pack-item"><div><span class="pack-color" style="background:${row.colour}"></span><strong>${row.point}</strong></div><span>${row.count} boxes</span><b>${(row.count / 146 * 100).toFixed(0)}%</b></div>`).join('');
-
-  canvas.innerHTML = `<div class="dash-page">
+    const packRows = [
+        { colour: '#f25c2a', point: 'Ganga Block A', count: 42 },
+        { colour: '#dcefa2', point: 'Yamuna Gate', count: 34 },
+        { colour: '#8fc9ba', point: 'Saraswati', count: 28 },
+        { colour: '#e8b347', point: 'Tagore Court', count: 22 },
+        { colour: '#b9a3dc', point: 'North Gate', count: 12 },
+        { colour: '#8a887f', point: 'Day scholars', count: 8 }
+    ].map((row) => `<div class="pack-item"><div><span class="pack-color" style="background:${row.colour}"></span><strong>${row.point}</strong></div><span>${row.count} boxes</span><b>${(row.count / 146 * 100).toFixed(0)}%</b></div>`).join('');
+    canvas.innerHTML = `<div class="dash-page">
     ${dashboardHeading({
-      kicker: 'Kitchen operating system · kitchen 01',
-      title: 'Cook exactly what<br><em>is confirmed.</em>',
-      sub: `Cutoff locked at 8:01 PM. ${total} meals confirmed. ${awaiting} bags still to scan before the last dispatch.`,
-      actions: `<button class="mini-btn" data-action="report-shortage">${icon('alert')} Report shortage</button>`,
-      profileHtml: `<div class="profile-chip"><span class="avatar">L</span><div><strong>Lakshmi R.</strong><span>Kitchen manager · shift 2</span></div></div>`
+        kicker: 'Kitchen operating system · kitchen 01',
+        title: 'Cook exactly what<br><em>is confirmed.</em>',
+        sub: `Cutoff locked at 8:01 PM. ${total} meals confirmed. ${awaiting} bags still to scan before the last dispatch.`,
+        actions: `<button class="mini-btn" data-action="report-shortage">${icon('alert')} Report shortage</button>`,
+        profileHtml: `<div class="profile-chip"><span class="avatar">L</span><div><strong>Lakshmi R.</strong><span>Kitchen manager · shift 2</span></div></div>`
     })}
 
     <div class="ops-kpis">
@@ -1316,86 +1317,85 @@ function renderKitchen() {
     </div>
   </div>`;
 }
-
 function scanNextOrder() {
-  if (state.kitchen.verified >= 146) {
-    toast('All 146 bags are already scanned. Dispatch is clean.', 'info');
-    return;
-  }
-  state.kitchen.verified += 1;
-  const code = String(8422 + (146 - state.kitchen.verified));
-  state.kitchen.scanFeed.unshift({ code, time: `22:${String(6 + (146 - state.kitchen.verified) % 2).padStart(2, '0')}:${String((14 + state.kitchen.verified) % 60).padStart(2, '0')}` });
-  state.kitchen.scanFeed = state.kitchen.scanFeed.slice(0, 4);
-  saveState();
-  renderKitchen();
-  toast(`Order #${code} verified. 1 bag added to the Ganga route.`);
+    if (state.kitchen.verified >= 146) {
+        toast('All 146 bags are already scanned. Dispatch is clean.', 'info');
+        return;
+    }
+    state.kitchen.verified += 1;
+    const code = String(8422 + (146 - state.kitchen.verified));
+    state.kitchen.scanFeed.unshift({ code, time: `22:${String(6 + (146 - state.kitchen.verified) % 2).padStart(2, '0')}:${String((14 + state.kitchen.verified) % 60).padStart(2, '0')}` });
+    state.kitchen.scanFeed = state.kitchen.scanFeed.slice(0, 4);
+    saveState();
+    renderKitchen();
+    toast(`Order #${code} verified. 1 bag added to the Ganga route.`);
 }
-
 function adjustInventory(key, dir) {
-  const item = state.kitchen.inventory[key];
-  if (!item) return;
-  item.qty = Math.max(0, Number((item.qty + dir * (item.unit === 'pcs' ? 10 : 1)).toFixed(1)));
-  saveState();
-  renderKitchen();
-  toast(`${item.label}: ${item.qty} ${item.unit} on hand.`);
+    const item = state.kitchen.inventory[key];
+    if (!item)
+        return;
+    item.qty = Math.max(0, Number((item.qty + dir * (item.unit === 'pcs' ? 10 : 1)).toFixed(1)));
+    saveState();
+    renderKitchen();
+    toast(`${item.label}: ${item.qty} ${item.unit} on hand.`);
 }
-
 function logWaste() {
-  state.kitchen.wasteKg = Number((state.kitchen.wasteKg + 0.4).toFixed(1));
-  saveState();
-  renderKitchen();
-  toast('0.4 kg added to the wastage log. Root cause required at shift close.');
+    state.kitchen.wasteKg = Number((state.kitchen.wasteKg + 0.4).toFixed(1));
+    saveState();
+    renderKitchen();
+    toast('0.4 kg added to the wastage log. Root cause required at shift close.');
 }
-
 /* ------------------------- rider ------------------------- */
 function normalizeRiderStops() {
-  const remaining = state.rider.stops.filter((stop) => stop.status !== 'done' && stop.status !== 'exception');
-  remaining.forEach((stop, index) => { stop.status = index === 0 ? 'next' : 'pending'; });
+    const remaining = state.rider.stops.filter((stop) => stop.status !== 'done' && stop.status !== 'exception');
+    remaining.forEach((stop, index) => { stop.status = index === 0 ? 'next' : 'pending'; });
 }
-
 function renderRider() {
-  normalizeRiderStops();
-  const canvas = $('#dashboardCanvas');
-  if (!canvas) return;
-  const stops = state.rider.stops;
-  const done = stops.filter((stop) => stop.status === 'done').length;
-  const allDone = done === stops.length;
-  const deliveredMeals = stops.filter((stop) => stop.status === 'done').reduce((sum, stop) => sum + stop.meals, 0);
-  const progress = (done / stops.length) * 100;
-  const nextIndex = stops.findIndex((stop) => stop.status === 'next');
-  const offline = state.rider.offline;
-  const mapStatus = (index) => {
-    const stop = stops[index];
-    if (stop.status === 'done') return 'done';
-    if (stop.status === 'next') return 'next';
-    if (stop.status === 'exception') return 'exception';
-    return 'pending';
-  };
-  const pin = (x, y, index) => `<circle class="route-pin ${mapStatus(index) === 'done' ? 'done' : mapStatus(index) === 'next' ? 'next' : ''}" cx="${x}" cy="${y}" r="8"></circle><text class="route-label" x="${x + 12}" y="${y + 3}">${esc(stops[index].label)}</text>`;
-  const stopRows = stops.map((stop, index) => {
-    const statusLabel = stop.status === 'done' ? 'Delivered' : stop.status === 'next' ? 'Next stop' : stop.status === 'exception' ? 'Exception' : 'Queued';
-    const statusCls = stop.status === 'done' ? 'status-success' : stop.status === 'next' ? 'status-live' : stop.status === 'exception' ? 'status-danger' : 'status-muted';
-    const actions = stop.status === 'next'
-      ? `<div class="stop-actions"><button class="mini-btn" data-rider-handover="${index}">${icon('qr')} Handover</button><button class="mini-btn" data-rider-issue="${index}">Report</button></div>`
-      : stop.status === 'done'
-        ? `<span class="status-pill status-success">Done</span>`
-        : stop.status === 'exception'
-          ? `<span class="status-pill status-danger">Exception</span>`
-          : `<span class="status-pill status-muted">Queued</span>`;
-    return `<div class="stop-row ${stop.status === 'done' ? 'done' : stop.status === 'next' ? 'next' : ''}">
+    normalizeRiderStops();
+    const canvas = $('#dashboardCanvas');
+    if (!canvas)
+        return;
+    const stops = state.rider.stops;
+    const done = stops.filter((stop) => stop.status === 'done').length;
+    const allDone = done === stops.length;
+    const deliveredMeals = stops.filter((stop) => stop.status === 'done').reduce((sum, stop) => sum + stop.meals, 0);
+    const progress = (done / stops.length) * 100;
+    const nextIndex = stops.findIndex((stop) => stop.status === 'next');
+    const offline = state.rider.offline;
+    const mapStatus = (index) => {
+        const stop = stops[index];
+        if (stop.status === 'done')
+            return 'done';
+        if (stop.status === 'next')
+            return 'next';
+        if (stop.status === 'exception')
+            return 'exception';
+        return 'pending';
+    };
+    const pin = (x, y, index) => `<circle class="route-pin ${mapStatus(index) === 'done' ? 'done' : mapStatus(index) === 'next' ? 'next' : ''}" cx="${x}" cy="${y}" r="8"></circle><text class="route-label" x="${x + 12}" y="${y + 3}">${esc(stops[index].label)}</text>`;
+    const stopRows = stops.map((stop, index) => {
+        const statusLabel = stop.status === 'done' ? 'Delivered' : stop.status === 'next' ? 'Next stop' : stop.status === 'exception' ? 'Exception' : 'Queued';
+        const statusCls = stop.status === 'done' ? 'status-success' : stop.status === 'next' ? 'status-live' : stop.status === 'exception' ? 'status-danger' : 'status-muted';
+        const actions = stop.status === 'next'
+            ? `<div class="stop-actions"><button class="mini-btn" data-rider-handover="${index}">${icon('qr')} Handover</button><button class="mini-btn" data-rider-issue="${index}">Report</button></div>`
+            : stop.status === 'done'
+                ? `<span class="status-pill status-success">Done</span>`
+                : stop.status === 'exception'
+                    ? `<span class="status-pill status-danger">Exception</span>`
+                    : `<span class="status-pill status-muted">Queued</span>`;
+        return `<div class="stop-row ${stop.status === 'done' ? 'done' : stop.status === 'next' ? 'next' : ''}">
       <span class="stop-num">${stop.status === 'done' ? '✓' : index + 1}</span>
       <div><strong>${esc(stop.label)}</strong><p>${esc(stop.detail)}</p><small>${esc(stop.eta)} · ${stop.meals} meals · ${statusLabel}</small></div>
       ${actions}
     </div>`;
-  }).join('');
-
-  canvas.innerHTML = `<div class="dash-page">
+    }).join('');
+    canvas.innerHTML = `<div class="dash-page">
     ${dashboardHeading({
-      kicker: 'Rider batch app · wave 22:15',
-      title: 'One loop.<br><em>Eighteen meals.</em>',
-      sub: `${allDone ? 'Batch complete. Every bag has a timestamped handover.' : `${18 - deliveredMeals} meals left across ${stops.length - done} stops. Route is sequenced by walking distance and window.`} ${offline ? 'Offline mode is on: QR checks are cached; events will sync on reconnect.' : 'Sync healthy.'}`,
-      actions: `<button class="mini-btn" data-rider-action="call-dispatch">${icon('phone')} Dispatch</button>`,
-      profileHtml: `<div class="profile-chip"><span class="avatar">I</span><div><strong>Imran Khan</strong><span>Rider captain · 4.9 ★</span></div></div>`
+        kicker: 'Rider batch app · wave 22:15',
+        title: 'One loop.<br><em>Eighteen meals.</em>',
+        sub: `${allDone ? 'Batch complete. Every bag has a timestamped handover.' : `${18 - deliveredMeals} meals left across ${stops.length - done} stops. Route is sequenced by walking distance and window.`} ${offline ? 'Offline mode is on: QR checks are cached; events will sync on reconnect.' : 'Sync healthy.'}`,
+        actions: `<button class="mini-btn" data-rider-action="call-dispatch">${icon('phone')} Dispatch</button>`,
+        profileHtml: `<div class="profile-chip"><span class="avatar">I</span><div><strong>Imran Khan</strong><span>Rider captain · 4.9 ★</span></div></div>`
     })}
 
     <div class="rider-layout">
@@ -1457,14 +1457,17 @@ function renderRider() {
     </div>
   </div>`;
 }
-
 function openHandoverModal(index) {
-  const stop = state.rider.stops[index];
-  if (!stop) return;
-  if (stop.status === 'done') { toast('This stop is already complete.', 'info'); return; }
-  const orderCode = ['8421', '8414', '8409'][index] || '8400';
-  let qrVerified = false;
-  openModal(`
+    const stop = state.rider.stops[index];
+    if (!stop)
+        return;
+    if (stop.status === 'done') {
+        toast('This stop is already complete.', 'info');
+        return;
+    }
+    const orderCode = ['8421', '8414', '8409'][index] || '8400';
+    let qrVerified = false;
+    openModal(`
     <div class="modal-head">
       <div><h3>Hand over at ${esc(stop.label)}.</h3><p>Order #CMK-${orderCode} · ${stop.meals} meals in this drop.</p></div>
       <button class="modal-close" data-modal-close aria-label="Close">${icon('x')}</button>
@@ -1488,50 +1491,56 @@ function openHandoverModal(index) {
       <button class="btn btn-dark" id="verifyHandover">Verify &amp; complete</button>
     </div>
   `);
-  const scanPanel = $('#scanPanel');
-  $('#simulateScan')?.addEventListener('click', () => {
-    qrVerified = true;
-    if (scanPanel) {
-      scanPanel.classList.add('verified');
-      scanPanel.innerHTML = `${icon('check')}<strong>QR verified</strong><span>Signed pass accepted for order #CMK-${orderCode}. Ready to confirm.</span>`;
-    }
-  });
-  const digits = $$('.otp-digit');
-  digits.forEach((input, i) => {
-    input.addEventListener('input', () => {
-      input.value = input.value.replace(/\D/g, '').slice(0, 1);
-      if (input.value && i < digits.length - 1) digits[i + 1].focus();
+    const scanPanel = $('#scanPanel');
+    $('#simulateScan')?.addEventListener('click', () => {
+        qrVerified = true;
+        if (scanPanel) {
+            scanPanel.classList.add('verified');
+            scanPanel.innerHTML = `${icon('check')}<strong>QR verified</strong><span>Signed pass accepted for order #CMK-${orderCode}. Ready to confirm.</span>`;
+        }
     });
-    input.addEventListener('keydown', (event) => {
-      if (event.key === 'Backspace' && !input.value && i > 0) digits[i - 1].focus();
+    const digits = $$('.otp-digit');
+    digits.forEach((input, i) => {
+        input.addEventListener('input', () => {
+            input.value = input.value.replace(/\D/g, '').slice(0, 1);
+            if (input.value && i < digits.length - 1)
+                digits[i + 1].focus();
+        });
+        input.addEventListener('keydown', (event) => {
+            if (event.key === 'Backspace' && !input.value && i > 0)
+                digits[i - 1].focus();
+        });
+        input.addEventListener('paste', (event) => {
+            event.preventDefault();
+            const text = (event.clipboardData?.getData('text') || '').replace(/\D/g, '').slice(0, 6);
+            [...text].forEach((digit, pos) => { if (digits[pos])
+                digits[pos].value = digit; });
+            if (text.length === 6)
+                digits[5].focus();
+        });
     });
-    input.addEventListener('paste', (event) => {
-      event.preventDefault();
-      const text = (event.clipboardData?.getData('text') || '').replace(/\D/g, '').slice(0, 6);
-      [...text].forEach((digit, pos) => { if (digits[pos]) digits[pos].value = digit; });
-      if (text.length === 6) digits[5].focus();
+    $('#verifyHandover')?.addEventListener('click', () => {
+        const entered = digits.map((input) => input.value).join('');
+        if (!qrVerified && entered !== stop.otp) {
+            toast('That OTP does not match. Use the demo OTP shown above or scan the QR.', 'error');
+            return;
+        }
+        stop.status = 'done';
+        saveState();
+        normalizeRiderStops();
+        closeModal();
+        renderRider();
+        if (state.rider.offline)
+            toast('Handover saved offline. It will sync when the network returns.', 'info');
+        else
+            toast(`${stop.label} handover complete. ${stop.meals} meals closed.`);
     });
-  });
-  $('#verifyHandover')?.addEventListener('click', () => {
-    const entered = digits.map((input) => input.value).join('');
-    if (!qrVerified && entered !== stop.otp) {
-      toast('That OTP does not match. Use the demo OTP shown above or scan the QR.', 'error');
-      return;
-    }
-    stop.status = 'done';
-    saveState();
-    normalizeRiderStops();
-    closeModal();
-    renderRider();
-    if (state.rider.offline) toast('Handover saved offline. It will sync when the network returns.', 'info');
-    else toast(`${stop.label} handover complete. ${stop.meals} meals closed.`);
-  });
 }
-
 function openIssueModal(index) {
-  const stop = state.rider.stops[index];
-  if (!stop) return;
-  openModal(`
+    const stop = state.rider.stops[index];
+    if (!stop)
+        return;
+    openModal(`
     <div class="modal-head">
       <div><h3>Report a failed handover.</h3><p>${esc(stop.label)} · ${stop.meals} meals. Ops is notified immediately.</p></div>
       <button class="modal-close" data-modal-close aria-label="Close">${icon('x')}</button>
@@ -1552,97 +1561,96 @@ function openIssueModal(index) {
       <button class="btn btn-dark" id="issueConfirm">Log failed handover</button>
     </div>
   `);
-  $('#issueConfirm')?.addEventListener('click', () => {
-    const reason = $('input[name="handoverIssue"]:checked')?.value || 'Other';
-    stop.status = 'exception';
-    stop.failureReason = reason;
-    saveState();
-    normalizeRiderStops();
-    closeModal();
-    renderRider();
-    toast(`Exception logged: ${reason}. Dispatch has the batch context.`, 'info');
-  });
+    $('#issueConfirm')?.addEventListener('click', () => {
+        const reason = $('input[name="handoverIssue"]:checked')?.value || 'Other';
+        stop.status = 'exception';
+        stop.failureReason = reason;
+        saveState();
+        normalizeRiderStops();
+        closeModal();
+        renderRider();
+        toast(`Exception logged: ${reason}. Dispatch has the batch context.`, 'info');
+    });
 }
-
-function handleRiderAction(action) {
-  if (action === 'toggle-offline') {
-    state.rider.offline = !state.rider.offline;
-    saveState();
-    renderRider();
-    toast(state.rider.offline ? 'Network loss simulated. QR verification is cached; events will queue.' : 'Back online. Any queued handovers would sync now.', 'info');
-  } else if (action === 'start-route') {
-    state.rider.started = true;
-    saveState();
-    renderRider();
-    toast('Route started. First stop: Ganga Block A.');
-  } else if (action === 'call-dispatch') {
-    toast('Dispatch line opened. Demo only.', 'info');
-  } else if (action === 'report-batch') {
-    toast('Batch issue reported to dispatch. Use the stop-level action for a specific failed handover.', 'info');
-  }
+function handleRiderAction(action, button) {
+    if (action === 'toggle-offline') {
+        state.rider.offline = !state.rider.offline;
+        saveState();
+        renderRider();
+        toast(state.rider.offline ? 'Network loss simulated. QR verification is cached; events will queue.' : 'Back online. Any queued handovers would sync now.', 'info');
+    }
+    else if (action === 'start-route') {
+        state.rider.started = true;
+        saveState();
+        renderRider();
+        toast('Route started. First stop: Ganga Block A.');
+    }
+    else if (action === 'call-dispatch') {
+        toast('Dispatch line opened. Demo only.', 'info');
+    }
+    else if (action === 'report-batch') {
+        toast('Batch issue reported to dispatch. Use the stop-level action for a specific failed handover.', 'info');
+    }
 }
-
 /* ------------------------- admin ------------------------- */
 const DEMAND_30 = [42, 48, 45, 51, 58, 62, 61, 68, 72, 66, 75, 78, 74, 82, 88, 84, 91, 96, 94, 102, 108, 111, 106, 118, 124, 121, 130, 136, 142, 146];
-
 function demandChartMarkup(range) {
-  const data = DEMAND_30.slice(-range);
-  const width = 720;
-  const height = 210;
-  const pad = { l: 38, r: 8, t: 15, b: 27 };
-  const maxY = 160;
-  const target = 100;
-  const usableW = width - pad.l - pad.r;
-  const usableH = height - pad.t - pad.b;
-  const barStep = usableW / data.length;
-  const barW = Math.max(5, barStep * 0.58);
-  const Y = (value) => pad.t + usableH - (value / maxY) * usableH;
-  const targetY = Y(target);
-  let grid = '';
-  [0, 50, 100, 150].forEach((v) => {
-    const y = Y(v);
-    grid += `<line class="chart-grid-line" x1="${pad.l}" y1="${y}" x2="${width - pad.r}" y2="${y}"></line><text class="demand-axis" x="${pad.l - 7}" y="${y + 2}" text-anchor="end">${v}</text>`;
-  });
-  const bars = data.map((value, i) => {
-    const x = pad.l + i * barStep + (barStep - barW) / 2;
-    const y = Y(value);
-    const h = Y(0) - y;
-    const isLast = i === data.length - 1;
-    const labelEvery = range > 14 ? 5 : 2;
-    const xLabel = i % labelEvery === 0 || isLast ? `<text class="demand-axis" x="${x + barW / 2}" y="${height - 9}" text-anchor="middle">${isLast ? 'Tonight' : `D-${data.length - 1 - i}`}</text>` : '';
-    return `<rect class="demand-bar ${isLast ? 'target' : ''}" x="${x}" y="${y}" width="${barW}" height="${Math.max(2, h)}" rx="1.5"><title>${value} confirmed meals</title></rect>${xLabel}`;
-  }).join('');
-  const targetLabel = `<text class="demand-axis" x="${width - pad.r}" y="${targetY - 5}" text-anchor="end" fill="#17150f">100 target</text><line class="demand-line" x1="${pad.l}" y1="${targetY}" x2="${width - pad.r}" y2="${targetY}"></line>`;
-  return `<svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-label="Confirmed meals for the last ${range} nights">${grid}${targetLabel}${bars}</svg>`;
+    const data = DEMAND_30.slice(-range);
+    const width = 720;
+    const height = 210;
+    const pad = { l: 38, r: 8, t: 15, b: 27 };
+    const maxY = 160;
+    const target = 100;
+    const usableW = width - pad.l - pad.r;
+    const usableH = height - pad.t - pad.b;
+    const barStep = usableW / data.length;
+    const barW = Math.max(5, barStep * 0.58);
+    const Y = (value) => pad.t + usableH - (value / maxY) * usableH;
+    const targetY = Y(target);
+    let grid = '';
+    [0, 50, 100, 150].forEach((v) => {
+        const y = Y(v);
+        grid += `<line class="chart-grid-line" x1="${pad.l}" y1="${y}" x2="${width - pad.r}" y2="${y}"></line><text class="demand-axis" x="${pad.l - 7}" y="${y + 2}" text-anchor="end">${v}</text>`;
+    });
+    const bars = data.map((value, i) => {
+        const x = pad.l + i * barStep + (barStep - barW) / 2;
+        const y = Y(value);
+        const h = Y(0) - y;
+        const isLast = i === data.length - 1;
+        const labelEvery = range > 14 ? 5 : 2;
+        const xLabel = i % labelEvery === 0 || isLast ? `<text class="demand-axis" x="${x + barW / 2}" y="${height - 9}" text-anchor="middle">${isLast ? 'Tonight' : `D-${data.length - 1 - i}`}</text>` : '';
+        return `<rect class="demand-bar ${isLast ? 'target' : ''}" x="${x}" y="${y}" width="${barW}" height="${Math.max(2, h)}" rx="1.5"><title>${value} confirmed meals</title></rect>${xLabel}`;
+    }).join('');
+    const targetLabel = `<text class="demand-axis" x="${width - pad.r}" y="${targetY - 5}" text-anchor="end" fill="#17150f">100 target</text><line class="demand-line" x1="${pad.l}" y1="${targetY}" x2="${width - pad.r}" y2="${targetY}"></line>`;
+    return `<svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-label="Confirmed meals for the last ${range} nights">${grid}${targetLabel}${bars}</svg>`;
 }
-
 function renderAdmin() {
-  const canvas = $('#dashboardCanvas');
-  if (!canvas) return;
-  normalizeRiderStops();
-  const points = [
-    { label: 'Ganga Block A', meals: 38, batch: 'B-204', contribution: '₹38.20', status: 'Healthy' },
-    { label: 'Yamuna Gate', meals: 31, batch: 'B-205', contribution: '₹37.40', status: 'Healthy' },
-    { label: 'Saraswati', meals: 27, batch: 'B-206', contribution: '₹36.90', status: 'Healthy' },
-    { label: 'Tagore Court', meals: 21, batch: 'B-207', contribution: '₹35.10', status: 'Healthy' },
-    { label: 'North Gate', meals: 12, batch: 'B-208', contribution: '₹21.40', status: 'Thin' },
-    { label: 'Day scholars', meals: 17, batch: 'B-208', contribution: '₹33.80', status: 'Healthy' }
-  ];
-  const pointRows = points.map((point) => `<tr>
+    const canvas = $('#dashboardCanvas');
+    if (!canvas)
+        return;
+    normalizeRiderStops();
+    const points = [
+        { label: 'Ganga Block A', meals: 38, batch: 'B-204', contribution: '₹38.20', status: 'Healthy' },
+        { label: 'Yamuna Gate', meals: 31, batch: 'B-205', contribution: '₹37.40', status: 'Healthy' },
+        { label: 'Saraswati', meals: 27, batch: 'B-206', contribution: '₹36.90', status: 'Healthy' },
+        { label: 'Tagore Court', meals: 21, batch: 'B-207', contribution: '₹35.10', status: 'Healthy' },
+        { label: 'North Gate', meals: 12, batch: 'B-208', contribution: '₹21.40', status: 'Thin' },
+        { label: 'Day scholars', meals: 17, batch: 'B-208', contribution: '₹33.80', status: 'Healthy' }
+    ];
+    const pointRows = points.map((point) => `<tr>
     <td><div class="campus-name"><span class="campus-dot" style="background:${point.status === 'Thin' ? 'var(--amber)' : 'var(--orange)'}"></span>${point.label}</div></td>
     <td>${point.meals}</td><td>${point.batch}</td><td>${point.contribution}</td>
     <td><span class="status-pill ${point.status === 'Thin' ? 'status-warn' : 'status-success'}">${point.status}</span></td>
   </tr>`).join('');
-  const tabs = [7, 14, 30].map((range) => `<button class="${state.adminRange === range ? 'active' : ''}" data-admin-range="${range}">${range}N</button>`).join('');
-  const awaiting = 146 - state.kitchen.verified;
-
-  canvas.innerHTML = `<div class="dash-page">
+    const tabs = [7, 14, 30].map((range) => `<button class="${state.adminRange === range ? 'active' : ''}" data-admin-range="${range}">${range}N</button>`).join('');
+    const awaiting = 146 - state.kitchen.verified;
+    canvas.innerHTML = `<div class="dash-page">
     ${dashboardHeading({
-      kicker: 'Campus control room · kitchen 01',
-      title: 'The whole night,<br><em>in one room.</em>',
-      sub: 'Demand, dispatch, collection, exceptions and contribution per meal. No vanity downloads in the operating view.',
-      actions: `<button class="mini-btn" data-admin-action="export">${icon('download')} Export night</button>`,
-      profileHtml: `<div class="profile-chip"><span class="avatar">N</span><div><strong>Naina S.</strong><span>Campus operator · admin</span></div></div>`
+        kicker: 'Campus control room · kitchen 01',
+        title: 'The whole night,<br><em>in one room.</em>',
+        sub: 'Demand, dispatch, collection, exceptions and contribution per meal. No vanity downloads in the operating view.',
+        actions: `<button class="mini-btn" data-admin-action="export">${icon('download')} Export night</button>`,
+        profileHtml: `<div class="profile-chip"><span class="avatar">N</span><div><strong>Naina S.</strong><span>Campus operator · admin</span></div></div>`
     })}
 
     <div class="admin-kpis">
@@ -1719,24 +1727,22 @@ function renderAdmin() {
     </div>
   </div>`;
 }
-
 /* ------------------------- global change handlers ------------------------- */
 function handleGlobalChange(event) {
-  if (event.target.id === 'pickupSelect') {
-    state.pickup = event.target.value;
-    saveState();
-    toast('Pickup point updated for the next unlocked meal.');
-  }
-  if (event.target.id === 'riderOffline') {
-    state.rider.offline = event.target.checked;
-    saveState();
-    renderRider();
-    toast(state.rider.offline ? 'Offline mode on. QR checks are cached; events will queue.' : 'Online again. Queued events would sync now.', 'info');
-  }
+    if (event.target.id === 'pickupSelect') {
+        state.pickup = event.target.value;
+        saveState();
+        toast('Pickup point updated for the next unlocked meal.');
+    }
+    if (event.target.id === 'riderOffline') {
+        state.rider.offline = event.target.checked;
+        saveState();
+        renderRider();
+        toast(state.rider.offline ? 'Offline mode on. QR checks are cached; events will queue.' : 'Online again. Queued events would sync now.', 'info');
+    }
 }
-
 /* ------------------------- boot ------------------------- */
 document.addEventListener('DOMContentLoaded', () => {
-  document.addEventListener('change', handleGlobalChange);
-  initApp();
+    document.addEventListener('change', handleGlobalChange);
+    initApp();
 });
