@@ -1,6 +1,1 @@
-﻿{
-  "rewrites": [
-    { "source": "/api/(.*)", "destination": "/app.ts" },
-    { "source": "/(.*)", "destination": "/index.html" }
-  ]
-}
+{"rewrites":[{"source":"/api/(.*)","destination":"/app.ts"},{"source":"/(.*)","destination":"/index.html"}]}
