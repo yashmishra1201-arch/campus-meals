@@ -8,7 +8,8 @@
     "noImplicitAny": true,
     "noEmitOnError": true,
     "removeComments": false,
-    "sourceMap": false
+    "sourceMap": false,
+    "outDir": "dist-client"
   },
   "include": ["app.ts"]
 }

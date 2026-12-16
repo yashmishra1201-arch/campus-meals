@@ -29,7 +29,7 @@ Then visit `http://localhost:4173`.
 | `styles.css` | Warm editorial design system, responsive layouts, print styles |
 | `app.ts` | TypeScript navigation, economics calculator, charts and dashboards |
 | `server.ts` | TypeScript zero-dependency static file server on port 4173 |
-| `app.js` | Browser build generated from `app.ts` |
+| `dist-client/app.js` | Browser build generated from `app.ts` |
 | `dist-server/server.js` | Node build generated from `server.ts` |
 | `start.bat` | Windows launcher |
 
