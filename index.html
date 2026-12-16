@@ -1,0 +1,1431 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Campus Midnight Kitchen — a subscription-led, batch-operated late-night food system for universities. Interactive startup proposal and product prototype." />
+  <meta name="theme-color" content="#15140f" />
+  <title>Campus Midnight Kitchen — Startup Blueprint & Prototype</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23f25c2a'/%3E%3Cpath d='M42 17a18 18 0 1 0 5 28 16 16 0 0 1-5-28Z' fill='%23fff8ea'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <svg class="svg-sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.2 14.1A8.5 8.5 0 0 1 9.9 3.8 8.5 8.5 0 1 0 20.2 14Z"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 16 9 5 9-5"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></symbol>
+    <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+    <symbol id="i-route" viewBox="0 0 24 24"><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="5" r="2.5"/><path d="M7.5 19H14a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6.5"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4 3.4-6 8-6s7.2 2 8 6"/></symbol>
+    <symbol id="i-chef" viewBox="0 0 24 24"><path d="M6 13a4 4 0 1 1 1.2-7.8A5 5 0 0 1 17 6a4 4 0 1 1 1 8v6H6v-7Z"/><path d="M9 17h6"/></symbol>
+    <symbol id="i-bike" viewBox="0 0 24 24"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="m5.5 17.5 4-7h5l4 7"/><path d="M13 5h4l2 4"/><path d="M9 13.5h4"/></symbol>
+    <symbol id="i-dash" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 21V9"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="M16 13h3M3 10h18"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 9v5M12 17h.01"/></symbol>
+    <symbol id="i-qr" viewBox="0 0 24 24"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3z"/><path d="M15 15h2v2h-2zM19 15h2v6h-2zM15 19h2v2h-2zM11 3v4M3 11h4M11 11h2v2M11 21v-4M21 11v2h-2"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+    <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 8V3h10v5M7 17H4V9h16v8h-3"/><rect x="7" y="14" width="10" height="7" rx="1"/><path d="M17 12h.01"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 2 1.7 6.3L20 10l-6.3 1.7L12 18l-1.7-6.3L4 10l6.3-1.7L12 2Z"/><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7L19 16Z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6l-8-3Z"/><path d="m8.5 12 2.3 2.3 4.8-5"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 6v5h-5M4 18v-5h5"/><path d="M18.2 15A7 7 0 0 1 6 17M5.8 9A7 7 0 0 1 18 7"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><path d="M8 12h8"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="M3 8v9l9 5 9-5V8M12 13v9"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M10 5h4M11 19h2"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-trend" viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 3h14v18H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
+  </svg>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#overview" data-view="overview" aria-label="Campus Midnight Kitchen home">
+        <span class="brand-mark"><svg class="icon"><use href="#i-moon"></use></svg></span>
+        <span class="brand-copy"><span>Campus</span><strong>Midnight Kitchen</strong></span>
+      </a>
+
+      <div class="side-meta">
+        <span>Pilot blueprint</span>
+        <span>v0.9</span>
+      </div>
+
+      <nav class="side-nav" aria-label="Main navigation">
+        <p class="nav-kicker">The proposal</p>
+        <button class="nav-link active" data-view="overview"><svg class="icon"><use href="#i-grid"></use></svg><span>Thesis</span><em>01</em></button>
+        <button class="nav-link" data-view="model"><svg class="icon"><use href="#i-layers"></use></svg><span>Model &amp; journey</span><em>02</em></button>
+        <button class="nav-link" data-view="economics"><svg class="icon"><use href="#i-chart"></use></svg><span>Unit economics</span><em>03</em></button>
+        <button class="nav-link" data-view="tech"><svg class="icon"><use href="#i-chip"></use></svg><span>AI &amp; technology</span><em>04</em></button>
+        <button class="nav-link" data-view="rollout"><svg class="icon"><use href="#i-route"></use></svg><span>Risks &amp; rollout</span><em>05</em></button>
+
+        <p class="nav-kicker prototype-kicker">Live prototype</p>
+        <button class="nav-link nav-role" data-view="student" data-role="student"><svg class="icon"><use href="#i-user"></use></svg><span>Student app</span><em>↗</em></button>
+        <button class="nav-link nav-role" data-view="kitchen" data-role="kitchen"><svg class="icon"><use href="#i-chef"></use></svg><span>Kitchen ops</span><em>↗</em></button>
+        <button class="nav-link nav-role" data-view="rider" data-role="rider"><svg class="icon"><use href="#i-bike"></use></svg><span>Rider app</span><em>↗</em></button>
+        <button class="nav-link nav-role" data-view="admin" data-role="admin"><svg class="icon"><use href="#i-dash"></use></svg><span>Admin room</span><em>↗</em></button>
+      </nav>
+
+      <div class="side-live">
+        <div class="side-live-head"><span class="live-dot"></span><span>Demo night · live data</span></div>
+        <p><strong>146</strong> meals confirmed</p>
+        <div class="side-live-bar"><span style="width:72%"></span></div>
+        <small>Cutoff run complete · 8:01 PM</small>
+      </div>
+
+      <div class="side-foot">
+        <button class="side-print" data-action="print"><svg class="icon"><use href="#i-print"></use></svg><span>Print / save as PDF</span></button>
+        <p>Built for a campus pilot.<br>Numbers are assumptions, not promises.</p>
+      </div>
+    </aside>
+
+    <div class="sidebar-scrim" id="sidebarScrim"></div>
+
+    <div class="main">
+      <header class="topbar">
+        <button class="icon-btn mobile-menu" id="mobileMenu" aria-label="Open navigation"><svg class="icon"><use href="#i-menu"></use></svg></button>
+        <div class="topbar-crumb"><span>CMK</span><i>/</i><b id="crumbTitle">Thesis</b></div>
+        <div class="topbar-actions">
+          <span class="status-chip"><span class="live-dot"></span> Interactive model</span>
+          <button class="topbar-btn" data-action="print"><svg class="icon"><use href="#i-print"></use></svg><span class="desktop-only">Pitch PDF</span></button>
+        </div>
+      </header>
+
+      <main class="content" id="content">
+
+        <!-- ============================ THESIS ============================ -->
+        <section id="view-overview" class="view active" aria-labelledby="overview-title">
+          <div class="page-head reveal">
+            <div>
+              <p class="eyebrow">New venture blueprint · Campus pilot 01</p>
+              <h1 class="display" id="overview-title">Dinner is a system,<br><em>not a surprise.</em></h1>
+            </div>
+            <div class="page-head-aside">
+              <p>A subscription-first late-night kitchen for university clusters. Demand is locked 24 hours ahead. Kitchens cook to confirmed volume. Riders move batches — not scattered orders.</p>
+              <div class="button-row">
+                <button class="btn btn-dark" data-view="student">Open live prototype <svg class="icon"><use href="#i-arrow"></use></svg></button>
+                <button class="btn btn-ghost" data-view="model">Read the model</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-grid reveal delay-1">
+            <div class="hero-copy">
+              <div class="hero-chips">
+                <span class="pill pill-warm">Subscription-led</span>
+                <span class="pill">Batch-delivered</span>
+                <span class="pill">Campus-native</span>
+              </div>
+              <p class="hero-lede">Students get a reliable ₹129 late-night meal. Kitchens get 24-hour demand certainty. The last mile becomes a handful of dense campus drops instead of 146 individual rides.</p>
+              <div class="hero-proof">
+                <div><strong>8 PM</strong><span>daily demand lock</span></div>
+                <div><strong>15–20</strong><span>meals per route</span></div>
+                <div><strong>60/day</strong><span>dedicated-kitchen break-even</span></div>
+              </div>
+            </div>
+
+            <aside class="hero-ticket" aria-label="Tonight's operating snapshot">
+              <div class="ticket-head">
+                <span class="mono">CMK / DEMAND LEDGER</span>
+                <span class="ticket-live"><i></i> Demo night</span>
+              </div>
+              <div class="ticket-body">
+                <p class="ticket-label">Tonight&rsquo;s confirmed run</p>
+                <div class="ticket-big">146<span>meals</span></div>
+                <p class="ticket-sub">One kitchen. Six pickup points. Zero on-demand orders.</p>
+                <div class="ticket-grid">
+                  <div><span>Gross meal value</span><strong>₹18,834</strong></div>
+                  <div><span>Batch runs</span><strong>6</strong></div>
+                  <div><span>Confirmed at</span><strong>8:01 PM</strong></div>
+                  <div><span>Forecast error</span><strong>0%</strong></div>
+                </div>
+              </div>
+              <div class="ticket-perf"></div>
+              <div class="ticket-foot">
+                <span><svg class="icon"><use href="#i-clock"></use></svg> Next change window closes tomorrow, 8:00 PM</span>
+                <span class="ticket-code">#CMK-261216</span>
+              </div>
+              <div class="ticket-stamp">CONFIRMED<br><span>NOT GUESSED</span></div>
+            </aside>
+          </div>
+
+          <div class="metric-strip reveal delay-2">
+            <div class="metric-cell"><span class="metric-kicker">Student price</span><strong>₹129</strong><small>all-inclusive meal</small></div>
+            <div class="metric-cell"><span class="metric-kicker">Contribution</span><strong>₹36.82</strong><small>28.5% of gross price</small></div>
+            <div class="metric-cell"><span class="metric-kicker">Node break-even</span><strong>~60</strong><small>meals per operating day</small></div>
+            <div class="metric-cell"><span class="metric-kicker">Pilot design target</span><strong>120–160</strong><small>confirmed meals per night</small></div>
+          </div>
+
+          <div class="callout callout-verdict reveal">
+            <div class="callout-icon"><svg class="icon"><use href="#i-alert"></use></svg></div>
+            <div>
+              <p class="eyebrow">The uncomfortable answer first</p>
+              <h3>₹129 can work. The 40-meal assumption cannot pay for a dedicated kitchen.</h3>
+              <p>At our base assumptions, 40 meals/day lose about <strong>₹727 per day</strong> after food, packaging, delivery, payment, GST and a lean kitchen pod. A dedicated kitchen needs roughly <strong>60 meals/day</strong> to break even. 40 is a credible <em>batch-density</em> threshold in an existing partner kitchen — not a safe stand-alone break-even.</p>
+              <button class="text-link" data-view="economics">Stress-test the numbers <svg class="icon"><use href="#i-arrow"></use></svg></button>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <div>
+                <p class="eyebrow">The gap</p>
+                <h2>The problem is not hunger.<br>It is <em>coordination.</em></h2>
+              </div>
+              <p class="section-intro">Late-night food fails for three groups at once. Students lose access, kitchens carry uncertainty, and riders lose density. A conventional on-demand marketplace makes each of those failures more expensive.</p>
+            </div>
+            <div class="problem-grid">
+              <article class="problem-card">
+                <span class="card-index">01</span>
+                <div class="problem-icon"><svg class="icon"><use href="#i-user"></use></svg></div>
+                <h3>The student</h3>
+                <p>At 11 PM, choice collapses. Delivery is slow or unavailable, fees spike, and the only reliable option is an overpriced snack.</p>
+                <div class="problem-line"><span>Wants</span><strong>Reliable food, predictable price, no app-hopping</strong></div>
+              </article>
+              <article class="problem-card">
+                <span class="card-index">02</span>
+                <div class="problem-icon"><svg class="icon"><use href="#i-chef"></use></svg></div>
+                <h3>The kitchen</h3>
+                <p>Late-night staffing is expensive. On-demand orders arrive too late to procure, prep and batch properly, so kitchens overbuild or under-serve.</p>
+                <div class="problem-line"><span>Wants</span><strong>Confirmed demand before it buys and cooks</strong></div>
+              </article>
+              <article class="problem-card">
+                <span class="card-index">03</span>
+                <div class="problem-icon"><svg class="icon"><use href="#i-bike"></use></svg></div>
+                <h3>The rider</h3>
+                <p>Single-drop trips across a campus destroy earnings per hour. Repeated trips to the same hostel gate create traffic, delays and cold food.</p>
+                <div class="problem-line"><span>Wants</span><strong>Dense routes and fewer pickup stops</strong></div>
+              </article>
+              <article class="problem-card problem-card-accent">
+                <span class="card-index">04</span>
+                <div class="problem-icon"><svg class="icon"><use href="#i-alert"></use></svg></div>
+                <h3>The hidden cost</h3>
+                <p>Food waste, refunds and no-shows are not edge cases. They are the inevitable tax on preparing food before demand is known.</p>
+                <div class="problem-line"><span>Fix</span><strong>Make demand certain before production</strong></div>
+              </article>
+            </div>
+            <div class="problem-thesis">
+              <span class="serif-mark">&ldquo;</span>
+              <p>Students do not need infinite choice at midnight. They need one warm meal, at a known price, at a known place, at a known time. Kitchens do not need more orders. They need <strong>the right orders, earlier.</strong></p>
+            </div>
+          </div>
+
+          <div class="section-block dark-block">
+            <div class="section-head">
+              <div>
+                <p class="eyebrow light">The operating loop</p>
+                <h2>One cutoff.<br><em>Six certainties.</em></h2>
+              </div>
+              <p class="section-intro">The entire business is a clock. At 8 PM, tentative plans become a production plan. That one moment converts consumer intent into procurement, staffing, cooking and routing decisions.</p>
+            </div>
+            <ol class="loop-grid">
+              <li>
+                <span class="loop-time">6:00 PM</span>
+                <span class="loop-num">01</span>
+                <h3>Nudge</h3>
+                <p>Push + WhatsApp reminder: confirm, skip or modify tomorrow&rsquo;s meal.</p>
+              </li>
+              <li>
+                <span class="loop-time">8:00 PM</span>
+                <span class="loop-num">02</span>
+                <h3>Lock</h3>
+                <p>Cutoff job closes changes, debits the wallet and issues a QR-coded order.</p>
+              </li>
+              <li>
+                <span class="loop-time">8:15 PM</span>
+                <span class="loop-num">03</span>
+                <h3>Plan</h3>
+                <p>Kitchen gets SKU-wise prep counts, BOM demand and packaging plan.</p>
+              </li>
+              <li>
+                <span class="loop-time">9:30 PM</span>
+                <span class="loop-num">04</span>
+                <h3>Produce</h3>
+                <p>Cook to confirmed volume. Batch-pack by hostel and route, not by order.</p>
+              </li>
+              <li>
+                <span class="loop-time">10:15 PM</span>
+                <span class="loop-num">05</span>
+                <h3>Dispatch</h3>
+                <p>Scan each bag, assign rider batches, release optimized campus routes.</p>
+              </li>
+              <li>
+                <span class="loop-time">10:30 PM</span>
+                <span class="loop-num">06</span>
+                <h3>Hand over</h3>
+                <p>QR or OTP at the pickup point. Status, exceptions and ledger close in real time.</p>
+              </li>
+            </ol>
+            <div class="loop-foot">
+              <p><strong>The core promise:</strong> if the student does nothing, the meal still happens. If the student skips before 8 PM, the kitchen never cooks it. If the kitchen fails, the refund is automatic.</p>
+              <span class="pill pill-dark">Demand certainty &gt; discounts</span>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <div>
+                <p class="eyebrow">Positioning</p>
+                <h2>A different animal.<br><em>Not a delivery app.</em></h2>
+              </div>
+              <p class="section-intro">We do not aggregate restaurants. We operate a scheduled meal utility with a controlled menu, owned demand signal and campus-specific distribution.</p>
+            </div>
+            <div class="compare-wrap">
+              <table class="compare-table">
+                <thead>
+                  <tr><th>Dimension</th><th>Swiggy / Zomato</th><th>Traditional tiffin</th><th>Standalone cloud kitchen</th><th class="ours">Campus Midnight Kitchen</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>Demand timing</td><td>On-demand, unpredictable</td><td>Monthly, informal</td><td>Marketplace-dependent</td><td class="ours">Locked 24h ahead by subscription</td></tr>
+                  <tr><td>Menu</td><td>Endless choice</td><td>Fixed daily</td><td>Broad menu</td><td class="ours">Curated 3–5 SKUs per night</td></tr>
+                  <tr><td>Delivery</td><td>Single-order trips</td><td>Door-to-door, thin margins</td><td>Platform riders</td><td class="ours">Dense batches to pickup points</td></tr>
+                  <tr><td>Pricing</td><td>Variable fees and surges</td><td>Monthly lump sum</td><td>Discount-led</td><td class="ours">₹129, all-in, predictable</td></tr>
+                  <tr><td>Waste</td><td>Reactive</td><td>Unmeasured</td><td>Demand guesswork</td><td class="ours">Production only after cutoff</td></tr>
+                  <tr><td>Verification</td><td>Name at door</td><td>Trust-based</td><td>Courier confirmation</td><td class="ours">QR + colour + OTP at handover</td></tr>
+                  <tr><td>Moat</td><td>Restaurant supply</td><td>Local relationships</td><td>Kitchen capex</td><td class="ours">Campus density + demand data</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="difference-grid">
+              <div><span>01</span><h3>Demand is sold before food is cooked.</h3><p>Subscriptions are not a loyalty layer. They are the procurement signal.</p></div>
+              <div><span>02</span><h3>Delivery is wholesale, not retail.</h3><p>One rider moves many meals to a small number of trusted campus points.</p></div>
+              <div><span>03</span><h3>The campus is the unit of economics.</h3><p>We replicate dense nodes with a known kitchen, rider pool and pickup network.</p></div>
+            </div>
+          </div>
+
+          <div class="economics-teaser">
+            <div>
+              <p class="eyebrow light">The economics in one breath</p>
+              <h2>₹36.82 contribution.<br><span>₹2,200 fixed. ~60 meals to zero.</span></h2>
+              <p>The model is sensitive to exactly three things: food cost, delivery density and daily volume. Central overhead is a separate mountain. A 40-meal kitchen is not a business; a 100-meal kitchen can be.</p>
+              <button class="btn btn-light" data-view="economics">Open the calculator <svg class="icon"><use href="#i-arrow"></use></svg></button>
+            </div>
+            <div class="teaser-chart" aria-label="Illustrative profit at different daily volumes">
+              <div class="teaser-bars">
+                <div class="teaser-bar"><span class="bar-value loss">−₹727</span><i style="height:22%"></i><label>40</label></div>
+                <div class="teaser-bar"><span class="bar-value">₹9</span><i style="height:34%"></i><label>60</label></div>
+                <div class="teaser-bar"><span class="bar-value">₹1,482</span><i style="height:62%"></i><label>100</label></div>
+                <div class="teaser-bar"><span class="bar-value">₹3,764</span><i style="height:94%"></i><label>200</label></div>
+              </div>
+              <div class="teaser-axis"><span>Profit per operating day (base case, before central overhead)</span><span>meals/day</span></div>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <div>
+                <p class="eyebrow">Pilot scorecard</p>
+                <h2>What must be true<br><em>by week eight.</em></h2>
+              </div>
+              <p class="section-intro">The pilot is not judged by downloads. It is judged by confirmed density, collection reliability and contribution after delivery. These are the gates we would hold ourselves to.</p>
+            </div>
+            <div class="score-grid">
+              <div class="score-card"><span class="score-label">Demand</span><strong>≥100</strong><p>confirmed meals/night run rate</p><div class="score-bar"><i style="width:72%"></i></div><small>Stretch: 160</small></div>
+              <div class="score-card"><span class="score-label">Collection</span><strong>≥92%</strong><p>meals collected within window</p><div class="score-bar"><i style="width:92%"></i></div><small>No-show target &lt;8%</small></div>
+              <div class="score-card"><span class="score-label">On-time</span><strong>≥90%</strong><p>handovers inside promised slot</p><div class="score-bar"><i style="width:90%"></i></div><small>Delay alert at +15 min</small></div>
+              <div class="score-card"><span class="score-label">Food waste</span><strong>&lt;3%</strong><p>of prepared meals discarded</p><div class="score-bar"><i style="width:30%"></i></div><small>Measured per SKU, daily</small></div>
+              <div class="score-card"><span class="score-label">Retention</span><strong>≥55%</strong><p>4-week subscriber retention</p><div class="score-bar"><i style="width:55%"></i></div><small>Cohort, not cumulative</small></div>
+              <div class="score-card"><span class="score-label">Order accuracy</span><strong>≥98%</strong><p>correct meal at first handover</p><div class="score-bar"><i style="width:98%"></i></div><small>QR + colour + OTP</small></div>
+            </div>
+            <div class="prototype-banner">
+              <div>
+                <p class="eyebrow">Interactive prototype</p>
+                <h3>Four roles. One operating truth.</h3>
+                <p>Try the student cutoff flow, kitchen dispatch scan, rider OTP handover and the admin density view. Every screen is a working simulation, not a static mockup.</p>
+              </div>
+              <div class="role-launch">
+                <button data-view="student"><svg class="icon"><use href="#i-user"></use></svg><span>Student</span></button>
+                <button data-view="kitchen"><svg class="icon"><use href="#i-chef"></use></svg><span>Kitchen</span></button>
+                <button data-view="rider"><svg class="icon"><use href="#i-bike"></use></svg><span>Rider</span></button>
+                <button data-view="admin"><svg class="icon"><use href="#i-dash"></use></svg><span>Admin</span></button>
+              </div>
+            </div>
+          </div>
+
+          <footer class="page-footer">
+            <div><span class="brand-mark small"><svg class="icon"><use href="#i-moon"></use></svg></span><p><strong>Campus Midnight Kitchen</strong><br>A pilot-ready proposal, not a food-delivery clone.</p></div>
+            <p class="footer-note">All financial figures are illustrative assumptions. Verify FSSAI, GST, payment, prepaid-instrument and campus requirements before launch. Prototype data is simulated.</p>
+          </footer>
+        </section>
+
+        <!-- ============================ MODEL ============================ -->
+        <section id="view-model" class="view" aria-labelledby="model-title">
+          <div class="page-head compact reveal">
+            <div>
+              <p class="eyebrow">02 · The operating model</p>
+              <h1 class="display" id="model-title">A demand business<br><em>disguised as food.</em></h1>
+            </div>
+            <div class="page-head-aside">
+              <p>Food is the product students experience. The real engine is a 24-hour cycle that turns subscription intent into confirmed production, dense delivery and a cleaner financial ledger.</p>
+            </div>
+          </div>
+
+          <div class="statement-block reveal">
+            <p class="eyebrow">Refined problem statement</p>
+            <p class="statement">Residential university students need an affordable, reliable late-night meal within campus. The ecosystem, however, is organised around on-demand ordering: kitchens staff for uncertain demand, riders make scattered single-drop trips, and students pay a convenience premium for food that may still arrive late. The binding constraint is not discovery or food supply. It is <strong>matching confirmed demand to batch production and dense last-mile delivery.</strong></p>
+            <div class="statement-meta">
+              <span>Beachhead: hostel residents within 2 km of one kitchen</span>
+              <span>Job to be done: “Feed me reliably after the mess closes”</span>
+              <span>Not the job: “Give me infinite restaurant choice”</span>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <div><p class="eyebrow">The solution</p><h2>Four moving parts.<br><em>One contract.</em></h2></div>
+              <p class="section-intro">The student buys a plan. The platform buys certainty from the kitchen. The rider sells a route, not a ride. Each part only works because the other three are deliberately narrow.</p>
+            </div>
+            <div class="pillar-grid">
+              <article class="pillar-card">
+                <div class="pillar-top"><span>01</span><svg class="icon"><use href="#i-clock"></use></svg></div>
+                <h3>Subscription, not browse</h3>
+                <p>3, 5, 7 or 14-night plans. A limited rotating menu. One pickup point. The student opts into a habit, not an infinite catalogue.</p>
+                <ul><li>Prepaid meal credits</li><li>8 PM change cutoff</li><li>Pause / skip without a support call</li></ul>
+              </article>
+              <article class="pillar-card">
+                <div class="pillar-top"><span>02</span><svg class="icon"><use href="#i-layers"></use></svg></div>
+                <h3>One kitchen, limited menu</h3>
+                <p>A partner dark kitchen or lean pod cooks 3–5 SKUs. Confirmed orders arrive as a production list with exact SKU counts and ingredient BOM.</p>
+                <ul><li>Batch procurement</li><li>SKU-level prep sheet</li><li>No marketplace dependency</li></ul>
+              </article>
+              <article class="pillar-card">
+                <div class="pillar-top"><span>03</span><svg class="icon"><use href="#i-pin"></use></svg></div>
+                <h3>Campus pickup points</h3>
+                <p>Meals are delivered to hostel gates and designated desks, not 146 individual doors. Density makes the last mile cheaper and safer.</p>
+                <ul><li>6–12 minute walk radius</li><li>Shared handover windows</li><li>Colour-coded by point</li></ul>
+              </article>
+              <article class="pillar-card">
+                <div class="pillar-top"><span>04</span><svg class="icon"><use href="#i-qr"></use></svg></div>
+                <h3>Verified handover</h3>
+                <p>Every meal gets a unique order ID and QR. Riders scan at dispatch; students verify with QR or OTP at collection. Every event is timestamped.</p>
+                <ul><li>Dispatch scan</li><li>OTP / signed QR</li><li>Exception evidence trail</li></ul>
+              </article>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <div><p class="eyebrow">Value proposition</p><h2>Everyone gets<br><em>a different certainty.</em></h2></div>
+              <p class="section-intro">A good model does not just make the student happy. It must give the kitchen, rider and university a reason to keep showing up on a Tuesday night.</p>
+            </div>
+            <div class="value-grid">
+              <div class="value-row value-head"><span>Who</span><span>What they get</span><span>Why they stay</span></div>
+              <div class="value-row"><strong><svg class="icon"><use href="#i-user"></use></svg> Student</strong><p>₹129 all-in meal, known pickup window, skip/pause until 8 PM, QR/OTP handover.</p><span>Reliability beats choice at midnight.</span></div>
+              <div class="value-row"><strong><svg class="icon"><use href="#i-chef"></use></svg> Kitchen</strong><p>Confirmed volume 24h ahead, 3–5 SKU menu, batch procurement, guaranteed per-meal settlement.</p><span>Utilisation without marketplace commissions.</span></div>
+              <div class="value-row"><strong><svg class="icon"><use href="#i-bike"></use></svg> Rider</strong><p>One dense batch, fixed route, predictable shift window, fewer dead kilometres.</p><span>More deliveries per hour and per rupee of fuel.</span></div>
+              <div class="value-row"><strong><svg class="icon"><use href="#i-shield"></use></svg> University</strong><p>Supervised pickup points, licensed kitchen, food-safety records, less late-night delivery chaos.</p><span>Student welfare without building a kitchen.</span></div>
+              <div class="value-row"><strong><svg class="icon"><use href="#i-trend"></use></svg> Platform</strong><p>28.5% contribution margin, prepaid working capital, proprietary campus demand data.</p><span>Density compounds; the playbook travels.</span></div>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <div><p class="eyebrow">Detailed mechanism</p><h2>The 8 PM cutoff<br><em>is the product.</em></h2></div>
+              <p class="section-intro">Everything upstream and downstream hangs off this one event. If the cutoff is leaky, the kitchen is guessing again. If it is firm, procurement, staffing, packaging and routing all become deterministic.</p>
+            </div>
+            <div class="mechanism-grid">
+              <div class="mechanism-card">
+                <p class="mechanism-label">Demand side · before cutoff</p>
+                <ol class="step-list">
+                  <li><span>1</span><div><strong>Subscribe to a plan</strong><p>Choose 3, 5, 7 or 14 nights. Set diet, allergens, pickup point and notification channel.</p></div></li>
+                  <li><span>2</span><div><strong>Top up the meal wallet</strong><p>Internal closed-loop credits funded through Razorpay / Cashfree / PhonePe hosted checkout. No stored cards.</p></div></li>
+                  <li><span>3</span><div><strong>Plan is tentative each day</strong><p>Meal is not prepared until the previous night&rsquo;s cutoff. Student can skip, pause, swap or update pickup before 8 PM.</p></div></li>
+                  <li><span>4</span><div><strong>8:00 PM: automatic confirm</strong><p>Engine validates wallet, deducts the meal price, creates an order and emits a signed QR. No pause = consent to cook.</p></div></li>
+                </ol>
+              </div>
+              <div class="mechanism-card dark-card">
+                <p class="mechanism-label">Supply side · after cutoff</p>
+                <ol class="step-list">
+                  <li><span>5</span><div><strong>Production plan</strong><p>SKU-wise confirmed counts, recipe BOM, packaging by pickup point, kitchen labour and dispatch plan.</p></div></li>
+                  <li><span>6</span><div><strong>Cook, pack, scan</strong><p>Batch cooking. Colour-coded labels per hostel. Every bag scanned against the route manifest before it leaves.</p></div></li>
+                  <li><span>7</span><div><strong>Route, not ride</strong><p>Riders receive a manifest, sequence and pickup window. Exceptions are logged in-app, not on WhatsApp.</p></div></li>
+                  <li><span>8</span><div><strong>Handover and reconcile</strong><p>Student shows QR or OTP. Handover closes the order. Missing / wrong / late meals enter a single exception workflow.</p></div></li>
+                </ol>
+              </div>
+            </div>
+            <div class="state-machine">
+              <span class="state-label">Order lifecycle</span>
+              <div class="states">
+                <span>Tentative</span><i>→</i><span>Confirmed</span><i>→</i><span>Paid</span><i>→</i><span>Preparing</span><i>→</i><span>Packed</span><i>→</i><span>Dispatched</span><i>→</i><span>Arrived</span><i>→</i><span class="state-final">Handed over</span>
+              </div>
+              <div class="state-exceptions"><span>Exception branches:</span><span>Skipped</span><span>Payment failed</span><span>Kitchen delay</span><span>Uncollected</span><span>Refunded</span></div>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <div><p class="eyebrow">User journeys</p><h2>Four people.<br><em>Four truths.</em></h2></div>
+              <p class="section-intro">The system is only as good as its worst handoff. These journeys are deliberately designed around exceptions, not just the happy path.</p>
+            </div>
+            <div class="journey-grid">
+              <article class="journey-card">
+                <div class="journey-head"><svg class="icon"><use href="#i-user"></use></svg><div><span>Student</span><strong>Aarav, 2nd year</strong></div><span class="journey-tag">habit</span></div>
+                <ol>
+                  <li><b>Discover</b><p>Campus tasting + friend referral. Sees tonight&rsquo;s menu and ₹129 price.</p></li>
+                  <li><b>Subscribe</b><p>Picks 5-night plan and Ganga Block A pickup. Tops up ₹645.</p></li>
+                  <li><b>Live</b><p>Gets 6 PM nudge. Skips one meal before 8 PM after a late lab.</p></li>
+                  <li><b>Collect</b><p>Shows QR at the hostel desk, verifies OTP, takes photo of sealed meal.</p></li>
+                  <li><b>Continue</b><p>Rates meal. Renews with one tap when credits run low.</p></li>
+                </ol>
+                <div class="journey-friction"><span>Key friction</span><p>“Will it actually be there, hot and correct?”</p></div>
+              </article>
+              <article class="journey-card">
+                <div class="journey-head"><svg class="icon"><use href="#i-chef"></use></svg><div><span>Kitchen</span><strong>Partner pod manager</strong></div><span class="journey-tag">volume</span></div>
+                <ol>
+                  <li><b>Receive</b><p>8:05 PM: confirmed prep list + ingredient issue list.</p></li>
+                  <li><b>Prep</b><p>Batch cook to exact SKU counts. Low-stock flags raised before 9 PM.</p></li>
+                  <li><b>Pack</b><p>Colour-coded by pickup point. QR label scanned into route bag.</p></li>
+                  <li><b>Dispatch</b><p>Hands over sealed bags. System logs dispatch time per order.</p></li>
+                  <li><b>Reconcile</b><p>Sees wastage, sold meals and per-meal settlement at end of shift.</p></li>
+                </ol>
+                <div class="journey-friction"><span>Key friction</span><p>“Is this exact list final, or will orders keep appearing?”</p></div>
+              </article>
+              <article class="journey-card">
+                <div class="journey-head"><svg class="icon"><use href="#i-bike"></use></svg><div><span>Rider</span><strong>Batch captain</strong></div><span class="journey-tag">density</span></div>
+                <ol>
+                  <li><b>Start shift</b><p>Sees one batch, 3–5 stops, total meal count and expected payout.</p></li>
+                  <li><b>Collect</b><p>Scans bag manifest at kitchen. App flags missing or extra bag.</p></li>
+                  <li><b>Route</b><p>Follows sequence to Ganga → Yamuna → North Gate. Offline-ready.</p></li>
+                  <li><b>Hand over</b><p>Scans student QR or verifies OTP; marks failed handover with reason.</p></li>
+                  <li><b>Close</b><p>Returns any uncollected sealed meals; app logs the exception.</p></li>
+                </ol>
+                <div class="journey-friction"><span>Key friction</span><p>“Will the student be there, and will the app work in a dead zone?”</p></div>
+              </article>
+              <article class="journey-card">
+                <div class="journey-head"><svg class="icon"><use href="#i-dash"></use></svg><div><span>Admin</span><strong>Campus operator</strong></div><span class="journey-tag">control</span></div>
+                <ol>
+                  <li><b>Watch demand</b><p>Sees confirmed meals, cutoff conversion and low-density pickup points.</p></li>
+                  <li><b>Run service</b><p>Tracks kitchen prep, dispatch and on-time handover in one room.</p></li>
+                  <li><b>Resolve</b><p>Approves refunds, reassigns backup rider, pauses a failing route.</p></li>
+                  <li><b>Learn</b><p>Reviews retention cohorts, wastage and contribution by campus.</p></li>
+                  <li><b>Decide</b><p>Scale, consolidate or stop a pickup point based on density gates.</p></li>
+                </ol>
+                <div class="journey-friction"><span>Key friction</span><p>“Are we making money per meal, or just growing GMV?”</p></div>
+              </article>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <div><p class="eyebrow">UI/UX · interface principles</p><h2>One screen.<br><em>One decision.</em></h2></div>
+              <p class="section-intro">The interface is an operating system, not a feed. Every role sees the one next action, the state that matters, and the consequence of missing it.</p>
+            </div>
+            <div class="ux-grid">
+              <article class="ux-card">
+                <span class="ux-tag">Student</span>
+                <h3>Certainty in one thumb</h3>
+                <p>Tonight&rsquo;s meal, pickup window and pass come first. No infinite menu, no surge pricing, no fake countdown. The cutoff is stated as a rule, never a trap.</p>
+                <div class="ux-action"><b>Next action:</b> show pass or change an unlocked meal.</div>
+              </article>
+              <article class="ux-card">
+                <span class="ux-tag">Kitchen</span>
+                <h3>A production sheet, not a dashboard</h3>
+                <p>Exact SKU counts, scan progress and stock exceptions in reading order. Large touch targets for busy hands, plus a printable prep sheet for the pass.</p>
+                <div class="ux-action"><b>Next action:</b> cook the confirmed count, scan the next bag.</div>
+              </article>
+              <article class="ux-card">
+                <span class="ux-tag">Rider</span>
+                <h3>The route survives a dead zone</h3>
+                <p>The manifest and signed QR verifier are cached before dispatch. Each stop exposes one action; a failed handover is a first-class path, not a hidden link.</p>
+                <div class="ux-action"><b>Next action:</b> verify handover or log the reason.</div>
+              </article>
+              <article class="ux-card">
+                <span class="ux-tag">Admin</span>
+                <h3>Decisions, not vanity metrics</h3>
+                <p>Demand, contribution, exceptions and density by pickup point. Every alert names an owner and the operational action that clears it.</p>
+                <div class="ux-action"><b>Next action:</b> merge the thin route or hold dispatch.</div>
+              </article>
+            </div>
+            <div class="ux-note"><svg class="icon"><use href="#i-check"></use></svg><span>Design system: warm editorial shell, serif display for hierarchy, mono for money and timestamps. AA contrast targets, 44px touch targets, reduced-motion support, and a print stylesheet for kitchen and investor handouts.</span></div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <div><p class="eyebrow">Business model</p><h2>Simple revenue.<br><em>Complicated operations.</em></h2></div>
+              <p class="section-intro">The core business sells meals, not subscriptions or software. Everything else is a later-stage margin layer and should not be needed to make the pilot work.</p>
+            </div>
+            <div class="business-grid">
+              <div class="business-main">
+                <div class="revenue-hero">
+                  <span>Primary revenue</span>
+                  <strong>₹129 <small>/ confirmed meal</small></strong>
+                  <p>3-meal starter pack ₹387 · 5-meal pack ₹645 · 7-meal pack ₹903 · 14-meal pack ₹1,806. No hidden delivery fee in the pilot.</p>
+                </div>
+                <div class="revenue-split">
+                  <div><span>01</span><h3>Meal subscriptions</h3><p>Core. Prepaid wallet; revenue recognised only when a scheduled meal is delivered. Wallet top-up is a liability, not revenue.</p></div>
+                  <div><span>02</span><h3>Campus B2B packs</h3><p>Later. Exam-week study boxes, club events and hostel block orders. Same kitchen, same routes, higher batch density.</p></div>
+                  <div><span>03</span><h3>Add-ons</h3><p>Optional protein upgrade, beverage or dessert. Priced separately, never used to hide the true meal price.</p></div>
+                  <div><span>04</span><h3>Brand partnerships</h3><p>Selective sampling or sponsored menu placement after trust is established. No third-party advertising inside the pickup flow.</p></div>
+                </div>
+              </div>
+              <aside class="money-rail">
+                <p class="eyebrow">Money flow</p>
+                <div class="money-step"><span>1</span><div><strong>Student tops up wallet</strong><p>Gateway captures payment; ledger credits meal balance.</p></div></div>
+                <div class="money-step"><span>2</span><div><strong>Cutoff confirms meal</strong><p>₹129 moves from wallet balance to meal revenue; unearned credit liability falls.</p></div></div>
+                <div class="money-step"><span>3</span><div><strong>Kitchen settles</strong><p>Partner paid per confirmed meal on a weekly cycle, after dispatch reconciliation.</p></div></div>
+                <div class="money-step"><span>4</span><div><strong>Refund if we fail</strong><p>Source refund or wallet credit, decided by policy and exception reason.</p></div></div>
+                <div class="legal-note"><svg class="icon"><use href="#i-info"></use></svg><p>Design the wallet as a closed-loop meal credit, not a general-purpose wallet. Do not offer cash withdrawal or P2P transfer without legal review. Use a licensed payment gateway; never store card data. GST treatment, FSSAI licensing and prepaid-instrument rules must be confirmed with counsel.</p></div>
+              </aside>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <div><p class="eyebrow">Policies</p><h2>Clear rules protect<br><em>both sides.</em></h2></div>
+              <p class="section-intro">The student needs to know what happens when life changes. The kitchen needs to know it will not eat the cost of arbitrary cancellations.</p>
+            </div>
+            <div class="policy-table-wrap">
+              <table class="policy-table">
+                <thead><tr><th>Situation</th><th>Policy</th><th>What the customer sees</th></tr></thead>
+                <tbody>
+                  <tr><td>Skip / pause</td><td>Until 8:00 PM the previous night. No debit, credit remains in wallet. Pause extends plan validity by paused days.</td><td>“Skipped. No charge at cutoff.”</td></tr>
+                  <tr><td>After cutoff</td><td>No cancellation; kitchen has purchased and scheduled. Exceptions only for platform failure or verified food-safety issue.</td><td>“Locked for tomorrow&rsquo;s kitchen run.”</td></tr>
+                  <tr><td>Not collected</td><td>Hold at pickup point until window + 20 min. Then mark uncollected. No refund after cutoff; first incident may receive one goodwill credit at ops discretion.</td><td>“Meal uncollected. Support can help.”</td></tr>
+                  <tr><td>Wrong / missing meal</td><td>Full refund or replacement on next available night. Photo evidence required. Root cause tagged to kitchen, packing or route.</td><td>“We&rsquo;re fixing it; refund initiated.”</td></tr>
+                  <tr><td>Late delivery</td><td>&gt;20 min late: ₹20 wallet credit. &gt;45 min or no delivery: full refund. Proactive notification required.</td><td>“New ETA, credit applied.”</td></tr>
+                  <tr><td>Kitchen / rider failure</td><td>Automatic full refund to source or wallet; student chooses. No proof burden on student.</td><td>“This meal is on us to make right.”</td></tr>
+                  <tr><td>Payment failure</td><td>No confirmed order without successful debit. Up to 3 retries by 8:15 PM; then meal is not prepared.</td><td>“Add funds by 8:15 PM to keep tomorrow&rsquo;s meal.”</td></tr>
+                  <tr><td>Food safety</td><td>Sealed, temperature-logged meal. If safety is in doubt, discard; never re-serve a returned meal. Incident escalation within 15 minutes.</td><td>“Do not consume. Immediate refund and report.”</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="section-block final-block">
+            <p class="eyebrow">What we deliberately will not do in the MVP</p>
+            <div class="not-doing">
+              <span>On-demand ordering</span><span>Door-to-door delivery</span><span>20+ menu SKUs</span><span>Open-loop wallet</span><span>Multi-city launch</span><span>AI recommendations</span><span>Dynamic surge pricing</span><span>Restaurant marketplace</span>
+            </div>
+            <p class="final-note">Every item above would add complexity before the core loop is proven. The MVP is a single kitchen, a single campus, a limited menu and an obsessively reliable handover.</p>
+          </div>
+        </section>
+
+        <!-- ============================ ECONOMICS ============================ -->
+        <section id="view-economics" class="view" aria-labelledby="economics-title">
+          <div class="page-head compact reveal">
+            <div>
+              <p class="eyebrow">03 · Unit economics</p>
+              <h1 class="display" id="economics-title">₹129 is a hypothesis.<br><em>Density decides.</em></h1>
+            </div>
+            <div class="page-head-aside">
+              <p>Move the assumptions. The model does not defend the price — it tests it. The target is not a high gross margin on paper. It is a contribution margin that survives a real rider, a real no-show and a real Tuesday.</p>
+            </div>
+          </div>
+
+          <div class="callout callout-verdict reveal">
+            <div class="callout-icon"><svg class="icon"><use href="#i-alert"></use></svg></div>
+            <div>
+              <p class="eyebrow">Base-case finding</p>
+              <h3>40 meals/day does not cover a dedicated kitchen. It can work in a shared kitchen with spare capacity.</h3>
+              <p>Our base case produces <strong>₹36.82 contribution per meal</strong> and <strong>₹2,200 of fixed kitchen cost per operating day</strong>. Break-even is about <strong>60 meals/day</strong>. At 40 meals, the node loses roughly <strong>₹727/day</strong>. The claim only survives when incremental fixed cost falls below ~₹1,470/day — the partner-kitchen scenario.</p>
+            </div>
+          </div>
+
+          <div class="calculator reveal" id="calculator">
+            <div class="calc-head">
+              <div>
+                <p class="eyebrow">Interactive model</p>
+                <h2>Build the night.</h2>
+                <p>Base: one lean kitchen pod, 26 operating days/month, GST-inclusive ₹129 price. Capacity step above 120 meals.</p>
+              </div>
+              <div class="scenario-tabs" role="group" aria-label="Scenario presets">
+                <button class="scenario-btn" data-scenario="lean">Partner kitchen</button>
+                <button class="scenario-btn active" data-scenario="base">Dedicated pod</button>
+                <button class="scenario-btn" data-scenario="stress">Stress case</button>
+              </div>
+            </div>
+
+            <div class="calc-grid">
+              <div class="calc-controls">
+                <div class="calc-row">
+                  <div class="calc-label"><label for="priceRange">Selling price / meal</label><output>₹<span id="priceOut">129</span></output></div>
+                  <input id="priceRange" type="range" min="99" max="199" step="1" value="129" data-calc="price" />
+                  <div class="range-scale"><span>₹99</span><span>₹199</span></div>
+                </div>
+                <div class="calc-row">
+                  <div class="calc-label"><label for="volumeRange">Confirmed meals / day</label><output><span id="volumeOut">100</span> meals</output></div>
+                  <input id="volumeRange" type="range" min="20" max="240" step="5" value="100" data-calc="volume" />
+                  <div class="range-scale"><span>20</span><span>240</span></div>
+                </div>
+                <div class="calc-row">
+                  <div class="calc-label"><label for="ingredientRange">Food cost / meal</label><output>₹<span id="ingredientOut">46</span></output></div>
+                  <input id="ingredientRange" type="range" min="30" max="70" step="1" value="46" data-calc="ingredient" />
+                  <div class="range-scale"><span>₹30</span><span>₹70</span></div>
+                </div>
+                <div class="calc-row">
+                  <div class="calc-label"><label for="packagingRange">Packaging / meal</label><output>₹<span id="packagingOut">9</span></output></div>
+                  <input id="packagingRange" type="range" min="4" max="18" step="1" value="9" data-calc="packaging" />
+                  <div class="range-scale"><span>₹4</span><span>₹18</span></div>
+                </div>
+                <div class="calc-row">
+                  <div class="calc-label"><label for="deliveryRange">Last-mile delivery / meal</label><output>₹<span id="deliveryOut">16</span></output></div>
+                  <input id="deliveryRange" type="range" min="8" max="30" step="1" value="16" data-calc="delivery" />
+                  <div class="range-scale"><span>₹8</span><span>₹30</span></div>
+                </div>
+                <div class="calc-row">
+                  <div class="calc-label"><label for="fixedRange">Fixed kitchen cost / day</label><output>₹<span id="fixedOut">2,200</span></output></div>
+                  <input id="fixedRange" type="range" min="800" max="4000" step="50" value="2200" data-calc="fixed" />
+                  <div class="range-scale"><span>₹800</span><span>₹4,000</span></div>
+                </div>
+
+                <details class="advanced-calc">
+                  <summary>Advanced assumptions <svg class="icon"><use href="#i-chevron"></use></svg></summary>
+                  <div class="advanced-grid">
+                    <div class="mini-calc"><label for="wastageRange">Wastage reserve</label><div>₹<input id="wastageRange" type="number" min="0" max="20" step="0.5" value="4" data-calc="wastage" /></div></div>
+                    <div class="mini-calc"><label for="kitchenVarRange">Fuel &amp; consumables</label><div>₹<input id="kitchenVarRange" type="number" min="0" max="20" step="0.5" value="4" data-calc="kitchenVar" /></div></div>
+                    <div class="mini-calc"><label for="supportRange">Support &amp; refund reserve</label><div>₹<input id="supportRange" type="number" min="0" max="20" step="0.5" value="4" data-calc="support" /></div></div>
+                    <div class="mini-calc"><label for="gatewayRange">Gateway fee (incl. GST)</label><div><input id="gatewayRange" type="number" min="0" max="5" step="0.01" value="2.36" data-calc="gateway" />%</div></div>
+                    <div class="mini-calc"><label for="gstRange">GST included in price</label><div><input id="gstRange" type="number" min="0" max="18" step="1" value="5" data-calc="gst" />%</div></div>
+                    <div class="mini-calc"><label for="opDaysRange">Operating days / month</label><div><input id="opDaysRange" type="number" min="20" max="30" step="1" value="26" data-calc="opDays" /> days</div></div>
+                  </div>
+                  <p class="advanced-note">Above 120 meals/day, the model adds ₹1,400/day of incremental kitchen crew and utilities. This keeps the scale case honest instead of letting fixed cost per meal fall forever.</p>
+                </details>
+              </div>
+
+              <div class="calc-results">
+                <div class="result-main">
+                  <div class="result-head"><span>Contribution / meal</span><span class="result-badge" id="resultHealth">Healthy</span></div>
+                  <strong class="result-big" id="outContribution">₹36.82</strong>
+                  <div class="result-bar"><i id="contributionBar" style="width:28.5%"></i></div>
+                  <div class="result-sub"><span><b id="outContributionPct">28.5%</b> of gross price</span><span>Net price <b id="outNet">₹122.86</b></span></div>
+                </div>
+                <div class="result-metrics">
+                  <div><span>Break-even volume</span><strong id="outBreakEven">60 meals</strong><small id="outBreakEvenNote">dedicated pod</small></div>
+                  <div><span>Node profit / day</span><strong id="outProfit">₹1,482</strong><small id="outProfitNote">at 100 meals</small></div>
+                  <div><span>Node profit / month</span><strong id="outMonthly">₹38,532</strong><small id="outDaysNote">26 operating days</small></div>
+                  <div><span>Net margin</span><strong id="outMargin">11.5%</strong><small>before central overhead</small></div>
+                </div>
+                <div class="calc-caption">
+                  <span>Gross revenue / day <b id="outGross">₹12,900</b></span>
+                  <span>Variable cost / day <b id="outVariable">₹9,218</b></span>
+                  <span>Fixed cost / day <b id="outFixed">₹2,200</b></span>
+                </div>
+                <div class="calc-warning" id="calcWarning" hidden><svg class="icon"><use href="#i-alert"></use></svg><p></p></div>
+              </div>
+            </div>
+
+            <div class="chart-card">
+              <div class="chart-head">
+                <div><p class="eyebrow">Profit curve</p><h3>Where the night turns positive</h3></div>
+                <div class="chart-key"><span><i class="key-profit"></i> Node profit</span><span><i class="key-zero"></i> Zero line</span><span><i class="key-current"></i> Current volume</span></div>
+              </div>
+              <div class="profit-chart" id="profitChart" role="img" aria-label="Profit versus daily meal volume chart"></div>
+              <p class="chart-foot">Daily node profit before central overhead. Capacity step: +₹1,400 fixed above 120 meals/day. Chart does not include customer acquisition or central team.</p>
+            </div>
+
+            <div class="calc-lower">
+              <div class="receipt-card">
+                <div class="receipt-head"><span class="mono">THE ₹129 RECEIPT</span><span>per meal</span></div>
+                <div id="costReceipt" class="receipt-lines"></div>
+                <div class="receipt-total"><span>Contribution</span><strong id="receiptContribution">₹36.82</strong></div>
+                <div class="receipt-note">GST is included in the customer price. Payment fee is 2% + 18% GST on the fee.</div>
+              </div>
+              <div class="volume-table-card">
+                <div class="table-head"><div><p class="eyebrow">Volume P&amp;L</p><h3>40 · 60 · 100 · 200</h3></div><span class="pill">Before central overhead</span></div>
+                <div class="table-scroll">
+                  <table class="data-table compact-table" id="volumeTable">
+                    <thead><tr><th>Meals/day</th><th>Gross revenue</th><th>Contribution</th><th>Fixed</th><th>Node profit/day</th><th>Monthly</th></tr></thead>
+                    <tbody></tbody>
+                  </table>
+                </div>
+                <p class="table-note">The 200-meal row adds ₹1,400/day of incremental kitchen crew above 120 meals. Central overhead, CAC and founder salaries are excluded.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <div><p class="eyebrow">The 40-meal stress test</p><h2>What would it take<br><em>to make 40 work?</em></h2></div>
+              <p class="section-intro">The stated 40-meal target is useful as a batch threshold. It becomes a break-even only under one of three uncomfortable conditions. This is exactly why the pilot should start asset-light.</p>
+            </div>
+            <div class="stress-grid">
+              <div class="stress-card">
+                <span>Route 01</span>
+                <h3>Cut fixed cost by ~33%</h3>
+                <p>Fixed kitchen cost must fall below <strong id="stressFixed">₹1,473</strong> per day. Possible only with spare capacity, shared rent and part-time staff.</p>
+                <div class="stress-line"><i style="width:67%"></i><small>₹2,200 → ₹1,473</small></div>
+              </div>
+              <div class="stress-card">
+                <span>Route 02</span>
+                <h3>Raise price by ~15%</h3>
+                <p>To break even at 40 with the same costs, price must reach <strong id="stressPrice">₹149</strong>. That needs a materially better meal or a much stronger convenience promise.</p>
+                <div class="stress-line"><i style="width:84%"></i><small>₹129 → ₹149</small></div>
+              </div>
+              <div class="stress-card">
+                <span>Route 03</span>
+                <h3>Remove ~₹18 of variable cost</h3>
+                <p>Variable cost must fall to <strong id="stressVar">₹74</strong>. Food, packaging and delivery would all need to shrink — not credible without changing the product.</p>
+                <div class="stress-line"><i style="width:80%"></i><small>₹92 → ₹74</small></div>
+              </div>
+            </div>
+            <div class="lean-callout">
+              <div><span class="pill pill-warm">The realistic version</span><h3>Start in a partner kitchen with spare capacity.</h3><p>If incremental fixed cost is ₹1,200/day and food/delivery are negotiated tightly, 40 meals/day can be marginally profitable. That is a valid pilot strategy, not proof that the dedicated-kitchen model works at 40.</p></div>
+              <div class="lean-math"><span>Partner-kitchen illustration</span><strong>+₹533</strong><small>profit/day at 40 meals</small><p>Fixed ₹1,200 · contribution ₹43.32</p></div>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <div><p class="eyebrow">Cost anatomy</p><h2>Where every rupee<br><em>actually goes.</em></h2></div>
+              <p class="section-intro">Delivery density is the most controllable lever. The same meal costs ₹16 to move in a dense batch and ₹26 in a thin one. That ₹10 difference is the difference between a viable pickup network and a delivery charity.</p>
+            </div>
+            <div class="anatomy-grid">
+              <div class="anatomy-card">
+                <h3>Fixed kitchen cost / operating day</h3>
+                <div class="anatomy-row"><span>Shared rent + utilities</span><strong>₹650</strong><i style="width:30%"></i></div>
+                <div class="anatomy-row"><span>1 cook + 1 helper</span><strong>₹1,150</strong><i style="width:52%"></i></div>
+                <div class="anatomy-row"><span>Equipment / maintenance</span><strong>₹150</strong><i style="width:7%"></i></div>
+                <div class="anatomy-row"><span>Licensing / insurance / cleaning</span><strong>₹100</strong><i style="width:5%"></i></div>
+                <div class="anatomy-row"><span>Ops supervision allocation</span><strong>₹150</strong><i style="width:7%"></i></div>
+                <div class="anatomy-total"><span>Total</span><strong>₹2,200</strong></div>
+                <p>Assumes a lean 8 PM–1 AM shift, not a full restaurant. Above 120 meals, add ₹1,400/day for extra crew and utilities.</p>
+              </div>
+              <div class="anatomy-card">
+                <h3>Delivery density sensitivity</h3>
+                <div class="density-table">
+                  <div class="density-row density-head"><span>Meals per batch</span><span>Rider cost / batch</span><span>Cost / meal</span></div>
+                  <div class="density-row"><span>10</span><span>₹240</span><strong>₹24.00</strong></div>
+                  <div class="density-row"><span>15</span><span>₹250</span><strong>₹16.67</strong></div>
+                  <div class="density-row"><span>20</span><span>₹260</span><strong>₹13.00</strong></div>
+                  <div class="density-row"><span>25</span><span>₹270</span><strong>₹10.80</strong></div>
+                </div>
+                <div class="density-callout"><span class="density-icon"><svg class="icon"><use href="#i-route"></use></svg></span><p>Below 12 meals, merge the route or move the pickup point. Never run a batch just to protect a launch promise.</p></div>
+                <p>Rider cost includes base payout, fuel and a small reliability incentive. Pickup-point walking time is excluded from rider cost.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <div><p class="eyebrow">Platform reality</p><h2>The kitchen can work<br><em>before the company does.</em></h2></div>
+              <p class="section-intro">Node contribution is necessary, not sufficient. Central overhead is a second break-even. Every ₹1 lakh/month of central cost needs roughly 104 additional meals/day at base contribution.</p>
+            </div>
+            <div class="overhead-grid">
+              <div class="overhead-card">
+                <span>Central overhead · monthly</span>
+                <strong>₹1.2L</strong>
+                <p>Tech, admin, campus growth, support, legal and a small ops team. This is a lean pilot number, not a fully loaded startup budget.</p>
+              </div>
+              <div class="overhead-card">
+                <span>Additional meals needed</span>
+                <strong>~125/day</strong>
+                <p>At ₹36.82 contribution and 26 days, ₹1.2 lakh/month requires ~125 extra meals per day just to cover central costs.</p>
+              </div>
+              <div class="overhead-card">
+                <span>Pilot implication</span>
+                <strong>2–3 nodes</strong>
+                <p>A single 100-meal node can be operationally profitable and still lose at the platform level. Raise or fund against network density, not a single kitchen.</p>
+              </div>
+            </div>
+            <div class="table-scroll overhead-table">
+              <table class="data-table">
+                <thead><tr><th>Stage</th><th>Nightly meals</th><th>Kitchen nodes</th><th>Node P&amp;L / month</th><th>Central overhead</th><th>Platform P&amp;L / month</th></tr></thead>
+                <tbody>
+                  <tr><td>Concierge pilot</td><td>40</td><td>1 partner kitchen</td><td class="neg">−₹18,907</td><td>₹60,000</td><td class="neg">−₹78,907</td></tr>
+                  <tr><td>Validated node</td><td>100</td><td>1 pod</td><td class="pos">+₹38,532</td><td>₹1,20,000</td><td class="neg">−₹81,468</td></tr>
+                  <tr><td>Two-node campus</td><td>200</td><td>2 production shifts</td><td class="pos">+₹97,864</td><td>₹1,20,000</td><td class="neg">−₹22,136</td></tr>
+                  <tr><td>Cluster path</td><td>300+</td><td>3 nodes</td><td class="pos">+₹1.57L</td><td>₹1,20,000</td><td class="pos">+₹37,000</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="table-note">Illustrative and deliberately conservative. Central overhead includes support, tech, campus marketing and admin; it excludes founder salaries and any customer discounts. The pilot should be funded as an experiment, not presented as profitable at 40 meals.</p>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <div><p class="eyebrow">Assumption ledger</p><h2>What must be validated<br><em>in the real world.</em></h2></div>
+              <p class="section-intro">A spreadsheet is not evidence. Each assumption below should be tested with paid behaviour in the first six weeks.</p>
+            </div>
+            <div class="assumption-grid">
+              <div><span class="assumption-status">Test in week 1</span><h3>Willingness to pay ₹129</h3><p>Concierge pre-sale for a 5-meal pack. Require real money, not a waitlist.</p><b>Gate: 30 paid packs</b></div>
+              <div><span class="assumption-status">Test in week 2</span><h3>No-show ≤8%</h3><p>Measure collection within 20 minutes of the pickup window across 200 meals.</p><b>Gate: ≥92% collected</b></div>
+              <div><span class="assumption-status">Test in week 3</span><h3>Food cost ≤₹46</h3><p>Weigh ingredients, track yield and waste per SKU. Update recipe BOM daily.</p><b>Gate: actual vs standard ±5%</b></div>
+              <div><span class="assumption-status">Test in week 4</span><h3>Batch density ≥15</h3><p>Group routes by hostel gate and measure rider minutes per meal.</p><b>Gate: ≤₹18/meal</b></div>
+              <div><span class="assumption-status">Test by week 6</span><h3>4-week retention ≥55%</h3><p>Cohort of paid subscribers, not total accounts. Track pauses and churn reasons.</p><b>Gate: ≥55% active</b></div>
+              <div><span class="assumption-status">Test by week 8</span><h3>Campus density ≥100/night</h3><p>Can one campus sustain a repeatable nightly run without discounts?</p><b>Gate: 100 meals, positive node</b></div>
+            </div>
+          </div>
+
+          <div class="section-block final-block">
+            <p class="eyebrow">The economics verdict</p>
+            <div class="verdict-statement">
+              <span class="serif-mark">&ldquo;</span>
+              <p>Do not launch with a dedicated kitchen at 40 meals and call it marginal profitability. Launch in a partner kitchen, prove the cutoff and handover loop, then earn the right to build a dedicated pod at 60–100 meals per night. <strong>Price is not the business. Density is.</strong></p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============================ AI & TECHNOLOGY ============================ -->
+        <section id="view-tech" class="view" aria-labelledby="tech-title">
+          <div class="page-head compact reveal">
+            <div>
+              <p class="eyebrow">04 · AI &amp; platform architecture</p>
+              <h1 class="display" id="tech-title">Automate the certainties.<br><em>Forecast the few.</em></h1>
+            </div>
+            <div class="page-head-aside">
+              <p>Most of this business should run on deterministic software: ledgers, cutoffs, scan events and state machines. AI earns its place only where uncertainty is real, data exists and a wrong call is recoverable.</p>
+            </div>
+          </div>
+
+          <div class="section-block first-block">
+            <div class="section-head">
+              <div><p class="eyebrow">AI decision filter</p><h2>Use AI where the<br><em>uncertainty lives.</em></h2></div>
+              <p class="section-intro">“AI-powered” is not an architecture. A feature qualifies only if it passes three tests. Otherwise use a rule, an optimization solver or a human.</p>
+            </div>
+            <div class="filter-grid">
+              <div class="filter-card"><span>01</span><h3>Is there genuine uncertainty?</h3><p>Demand, spoilage and route time vary in ways a fixed rule cannot capture. OTP verification does not.</p></div>
+              <div class="filter-card"><span>02</span><h3>Is there enough history?</h3><p>Forecasting starts after 8–12 weeks and ~500 order-days. Before that, use day-of-week averages and buffers.</p></div>
+              <div class="filter-card"><span>03</span><h3>Can a human catch a bad call?</h3><p>AI recommends prep volume, menu mix or a buffer. It never silently blocks a meal, approves a refund or changes price.</p></div>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <div><p class="eyebrow">Opportunity map</p><h2>What deserves AI.<br><em>What just needs code.</em></h2></div>
+              <p class="section-intro">This distinction matters for the MVP. Shipping a “recommendation engine” before demand data exists is theatre. Running an accurate cutoff job is the real product.</p>
+            </div>
+            <div class="ai-matrix">
+              <article class="ai-col ai-col-build">
+                <div class="ai-col-head"><span class="ai-symbol"><svg class="icon"><use href="#i-spark"></use></svg></span><div><p class="eyebrow">Build after data</p><h3>ML / statistical forecasting</h3></div></div>
+                <div class="ai-item"><h4>Demand forecast by SKU + pickup point</h4><p>Gradient-boosted or quantile model using weekday, exam calendar, weather, events and history. Output P50 / P80, not a false single number.</p><span>Data: 8–12 weeks · Lift: less waste, better prep</span></div>
+                <div class="ai-item"><h4>Wastage early warning</h4><p>Predict at-risk SKUs from prep quantity, shelf life, time and live handover pace. Trigger a donation / hold decision while food is still safe.</p><span>Data: waste log + handover velocity · Human confirms</span></div>
+                <div class="ai-item"><h4>Personalised meal ranking</h4><p>Only after repeat behaviour exists. Filter allergens first; rank within safe menu items. Never optimise towards a food the student should not eat.</p><span>Data: 6+ weeks of choices · Useful, not core</span></div>
+                <div class="ai-item"><h4>Campus expansion score</h4><p>Regression on campus features once 3–5 nodes exist: resident density, night activity proxies, kitchen availability, observed conversion.</p><span>Data: multi-node pilot history · Later stage</span></div>
+              </article>
+              <article class="ai-col ai-col-optimize">
+                <div class="ai-col-head"><span class="ai-symbol"><svg class="icon"><use href="#i-route"></use></svg></span><div><p class="eyebrow">Not ML — still essential</p><h3>Optimization &amp; rules</h3></div></div>
+                <div class="ai-item"><h4>Batch route optimization</h4><p>Vehicle routing on 3–5 stops with time windows, capacity and pickup-point grouping. OR-Tools first; ML only for ETA prediction.</p><span>Method: VRP solver · Lift: minutes + delivery cost / meal</span></div>
+                <div class="ai-item"><h4>Ingredient procurement</h4><p>Confirmed order forecast × recipe BOM + pars and lead times = purchase list. Forecasting is ML; the BOM multiplication is arithmetic. Do not “AI” the arithmetic.</p><span>Method: forecast + deterministic MRP</span></div>
+                <div class="ai-item"><h4>Demand-based menu planning</h4><p>Select 3–5 SKUs that share ingredients, meet margin and nutrition constraints and reduce prep complexity. Constraint optimization, then forecast.</p><span>Method: forecast + MILP / rules</span></div>
+                <div class="ai-item"><h4>Dynamic kitchen allocation</h4><p>Assign confirmed volume to kitchen capacity and prep windows. Starts as rules; becomes an optimization once there are 2+ kitchens.</p><span>Method: capacity allocation solver</span></div>
+              </article>
+              <article class="ai-col ai-col-rules">
+                <div class="ai-col-head"><span class="ai-symbol"><svg class="icon"><use href="#i-shield"></use></svg></span><div><p class="eyebrow">Do not use AI</p><h3>Deterministic or human</h3></div></div>
+                <div class="ai-item"><h4>8 PM cutoff + wallet debit</h4><p>A transactional job with an idempotent ledger and audit trail. Must produce the same result every time.</p><span>Use: queue job + DB transaction</span></div>
+                <div class="ai-item"><h4>QR, OTP, handover and refunds</h4><p>Signed tokens, hashes and state machines. Refund decisions follow a visible policy; humans handle exceptions.</p><span>Use: cryptography + policy engine</span></div>
+                <div class="ai-item"><h4>Low-density alerts</h4><p>“If confirmed meals &lt; 40 by 6 PM, merge route or move pickup point.” A threshold is clearer and easier to audit than a model.</p><span>Use: rules + notifications</span></div>
+                <div class="ai-item"><h4>Inventory counts and wastage logging</h4><p>Accurate data capture is the prerequisite. A camera or LLM cannot fix missing logs; start with simple forms and scan events.</p><span>Use: barcode / QR + forms</span></div>
+              </article>
+            </div>
+            <div class="ai-guardrail">
+              <div><svg class="icon"><use href="#i-shield"></use></svg><div><strong>AI guardrail:</strong> a forecast may adjust recommended prep by up to ±15% from the confirmed baseline. Higher variance needs an ops manager&rsquo;s approval. No AI model can add a meal to a student&rsquo;s wallet, cancel a paid order or modify an allergen tag.</div></div>
+              <div class="guardrail-metrics"><span>Forecast accuracy <b>MAPE &lt;12%</b></span><span>Waste reduction <b>≥20%</b></span><span>Override rate <b>&lt;10%</b></span></div>
+            </div>
+          </div>
+
+          <div class="section-block dark-block tech-arch-block">
+            <div class="section-head">
+              <div><p class="eyebrow light">System architecture</p><h2>Modular monolith first.<br><em>Events where it hurts.</em></h2></div>
+              <p class="section-intro">At pilot volume, a well-structured modular backend is faster and safer than ten microservices. Payment, notifications and dispatch run asynchronously via an outbox and queue so a rider losing signal never loses money or state.</p>
+            </div>
+            <div class="arch-diagram">
+              <div class="arch-layer">
+                <div class="arch-layer-label"><span>01</span><strong>Experience layer</strong></div>
+                <div class="arch-nodes">
+                  <div class="arch-node"><svg class="icon"><use href="#i-user"></use></svg><strong>Student PWA</strong><span>Menu · wallet · skip · pass</span></div>
+                  <div class="arch-node"><svg class="icon"><use href="#i-chef"></use></svg><strong>Kitchen console</strong><span>Prep · inventory · dispatch scan</span></div>
+                  <div class="arch-node"><svg class="icon"><use href="#i-bike"></use></svg><strong>Rider PWA</strong><span>Offline queue · route · OTP</span></div>
+                  <div class="arch-node"><svg class="icon"><use href="#i-dash"></use></svg><strong>Admin room</strong><span>Density · P&amp;L · exceptions</span></div>
+                </div>
+              </div>
+              <div class="arch-link"><span>HTTPS / REST</span><i></i><span>WebSocket + FCM push</span></div>
+              <div class="arch-layer arch-layer-edge">
+                <div class="arch-layer-label"><span>02</span><strong>Edge &amp; identity</strong></div>
+                <div class="arch-nodes arch-nodes-4">
+                  <div class="arch-node small"><strong>Cloudflare / WAF</strong><span>TLS, rate limits</span></div>
+                  <div class="arch-node small"><strong>API gateway</strong><span>JWT · idempotency keys</span></div>
+                  <div class="arch-node small"><strong>Phone OTP auth</strong><span>Device binding · RBAC</span></div>
+                  <div class="arch-node small"><strong>Admin 2FA</strong><span>TOTP · audit log</span></div>
+                </div>
+              </div>
+              <div class="arch-link"><span>Authenticated service calls</span><i></i><span>domain events</span></div>
+              <div class="arch-layer arch-layer-core">
+                <div class="arch-layer-label"><span>03</span><strong>Domain services</strong></div>
+                <div class="arch-nodes arch-nodes-3">
+                  <div class="arch-node"><strong>Subscription &amp; cutoff</strong><span>plans · pause · skip · 8 PM lock</span></div>
+                  <div class="arch-node"><strong>Orders &amp; dispatch</strong><span>state machine · batches · routes · exceptions</span></div>
+                  <div class="arch-node"><strong>Kitchen &amp; inventory</strong><span>BOM · prep list · stock · wastage</span></div>
+                  <div class="arch-node"><strong>Wallet &amp; payments</strong><span>double-entry ledger · gateway webhooks · refunds</span></div>
+                  <div class="arch-node"><strong>Verification</strong><span>signed QR · OTP · scan audit</span></div>
+                  <div class="arch-node"><strong>Notify &amp; analytics</strong><span>templates · metrics · alerts</span></div>
+                </div>
+              </div>
+              <div class="arch-link"><span>Postgres transactions</span><i></i><span>outbox → queue</span></div>
+              <div class="arch-layer">
+                <div class="arch-layer-label"><span>04</span><strong>Data &amp; intelligence</strong></div>
+                <div class="arch-nodes">
+                  <div class="arch-node"><svg class="icon"><use href="#i-server"></use></svg><strong>PostgreSQL</strong><span>source of truth · RLS · backups</span></div>
+                  <div class="arch-node"><svg class="icon"><use href="#i-refresh"></use></svg><strong>Redis / queue</strong><span>cutoff jobs · retries · locks</span></div>
+                  <div class="arch-node"><svg class="icon"><use href="#i-box"></use></svg><strong>Object storage</strong><span>audit photos · exports</span></div>
+                  <div class="arch-node"><svg class="icon"><use href="#i-spark"></use></svg><strong>Warehouse + ML</strong><span>nightly features · forecasts</span></div>
+                </div>
+              </div>
+              <div class="arch-link"><span>webhooks · signed callbacks</span><i></i><span>external APIs</span></div>
+              <div class="arch-layer">
+                <div class="arch-layer-label"><span>05</span><strong>Integrations</strong></div>
+                <div class="arch-nodes arch-nodes-integrations">
+                  <span>Payment gateway (Razorpay / Cashfree / PhonePe)</span>
+                  <span>Maps + route solver</span>
+                  <span>FCM / Web Push</span>
+                  <span>WhatsApp / SMS</span>
+                  <span>Cloud monitoring</span>
+                  <span>Accounting export</span>
+                </div>
+              </div>
+            </div>
+            <div class="arch-notes">
+              <div><strong>Why events?</strong><p>The cutoff commits wallet, order, kitchen prep and notification in one logical transaction. An outbox ensures a failed message is retried, not lost. Payment webhooks are idempotent.</p></div>
+              <div><strong>Why offline rider?</strong><p>The rider app caches the manifest, route and signed QR verifier. Scans queue locally with a device timestamp and sync on reconnect. OTP verification needs connectivity; fall back to signed QR.</p></div>
+              <div><strong>Why no microservices yet?</strong><p>One deployable backend with strict module boundaries, one database and a queue gives speed and transactional integrity. Split services only when scaling proves the need.</p></div>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <div><p class="eyebrow">Recommended stack</p><h2>Boring where it matters.<br><em>Fast where it counts.</em></h2></div>
+              <p class="section-intro">Choose a stack a small team can operate at 10 PM on a Friday. TypeScript end-to-end reduces context switching; managed Postgres and queues reduce operational risk.</p>
+            </div>
+            <div class="stack-grid">
+              <div class="stack-card"><span class="stack-label">Client apps</span><h3>React + TypeScript</h3><p>Vite PWA for student, kitchen and admin. Rider app as installable PWA with IndexedDB queue; move to React Native / Expo only when native background GPS is really needed.</p><div class="stack-tags"><span>Tailwind / CSS</span><span>TanStack Query</span><span>Zustand</span><span>Workbox</span></div></div>
+              <div class="stack-card"><span class="stack-label">Backend</span><h3>NestJS modular monolith</h3><p>REST + webhooks, Zod/class-validator DTOs, OpenAPI docs. BullMQ for cutoff, notifications and retries. Node 22 LTS.</p><div class="stack-tags"><span>Fastify adapter</span><span>BullMQ</span><span>OpenAPI</span><span>Pino</span></div></div>
+              <div class="stack-card"><span class="stack-label">Data</span><h3>PostgreSQL + Redis</h3><p>Managed Postgres (Neon / RDS / Supabase) with row-level security and daily PITR. Redis for queue and short-lived locks. Object storage for evidence photos and exports.</p><div class="stack-tags"><span>Prisma / Drizzle</span><span>Postgres RLS</span><span>S3 / R2</span><span>Metabase</span></div></div>
+              <div class="stack-card"><span class="stack-label">Payments</span><h3>Hosted gateway, own ledger</h3><p>Razorpay or Cashfree checkout for UPI / cards / netbanking. Server-side signature verification, webhook reconciliation and double-entry wallet ledger. No card data enters our systems.</p><div class="stack-tags"><span>UPI</span><span>Hosted checkout</span><span>Webhooks</span><span>Refunds API</span></div></div>
+              <div class="stack-card"><span class="stack-label">Routing &amp; maps</span><h3>Mapbox / Google + OR-Tools</h3><p>Geocode six pickup points. Route solver handles capacity, time windows and stop sequence. Pilot can even start with a hand-built route; solver comes when stops exceed five.</p><div class="stack-tags"><span>OR-Tools</span><span>Mapbox</span><span>ETA cache</span><span>geofence</span></div></div>
+              <div class="stack-card"><span class="stack-label">Platform</span><h3>AWS Mumbai / Render</h3><p>Dockerized API and workers in ap-south-1. Vercel or Cloudflare Pages for clients. GitHub Actions CI, staging + production, Sentry and Grafana Cloud / Better Stack alerts.</p><div class="stack-tags"><span>Docker</span><span>GitHub Actions</span><span>Sentry</span><span>Grafana</span></div></div>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <div><p class="eyebrow">Data model</p><h2>Designed around<br><em>money and handovers.</em></h2></div>
+              <p class="section-intro">The schema has two non-negotiables: every rupee is a double-entry ledger movement, and every order state change is an append-only event with actor, device and timestamp.</p>
+            </div>
+            <div class="entity-map">
+              <div class="entity-group">
+                <p class="entity-label">Identity &amp; campus</p>
+                <span class="entity">users</span><span class="entity">student_profiles</span><span class="entity">addresses</span><span class="entity">delivery_points</span><span class="entity">kitchens</span><span class="entity">riders</span><span class="entity">role_assignments</span>
+              </div>
+              <div class="entity-group">
+                <p class="entity-label">Demand</p>
+                <span class="entity">plans</span><span class="entity">subscriptions</span><span class="entity">subscription_days</span><span class="entity">meal_changes</span><span class="entity">menus</span><span class="entity">menu_items</span><span class="entity">orders</span><span class="entity">order_events</span>
+              </div>
+              <div class="entity-group">
+                <p class="entity-label">Supply &amp; delivery</p>
+                <span class="entity">recipes</span><span class="entity">recipe_ingredients</span><span class="entity">inventory_lots</span><span class="entity">inventory_movements</span><span class="entity">waste_logs</span><span class="entity">batches</span><span class="entity">batch_stops</span><span class="entity">purchase_orders</span>
+              </div>
+              <div class="entity-group">
+                <p class="entity-label">Money &amp; trust</p>
+                <span class="entity">wallets</span><span class="entity">ledger_accounts</span><span class="entity">ledger_entries</span><span class="entity">payments</span><span class="entity">refunds</span><span class="entity">qr_tokens</span><span class="entity">handovers</span><span class="entity">audit_logs</span>
+              </div>
+            </div>
+
+            <details class="schema-details">
+              <summary><span><svg class="icon"><use href="#i-note"></use></svg> View starter PostgreSQL schema</span><span class="summary-action">Expand <svg class="icon"><use href="#i-chevron"></use></svg></span></summary>
+              <pre class="code-block"><code>-- Core entities (illustrative starter; production adds RLS, indexes, constraints)
+CREATE TABLE kitchens (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name text NOT NULL, campus_id uuid NOT NULL,
+  partner_type text CHECK (partner_type IN ('partner','owned_pod')),
+  fssai_license_no text NOT NULL, is_active boolean DEFAULT true
+);
+
+CREATE TABLE delivery_points (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  campus_id uuid NOT NULL, label text NOT NULL,
+  geo point NOT NULL, colour_code text NOT NULL,
+  window_start time NOT NULL, window_end time NOT NULL,
+  is_active boolean DEFAULT true
+);
+
+CREATE TABLE subscriptions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  student_id uuid NOT NULL REFERENCES users(id),
+  plan_id uuid NOT NULL, kitchen_id uuid NOT NULL,
+  pickup_point_id uuid NOT NULL REFERENCES delivery_points(id),
+  status text CHECK (status IN ('active','paused','cancelled','completed')),
+  starts_on date NOT NULL, ends_on date, paused_until date,
+  created_at timestamptz DEFAULT now()
+);
+
+CREATE TABLE subscription_days (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  subscription_id uuid NOT NULL REFERENCES subscriptions(id),
+  meal_date date NOT NULL,
+  menu_item_id uuid NOT NULL,
+  state text CHECK (state IN ('tentative','skipped','locked','cancelled')),
+  cutoff_at timestamptz NOT NULL,
+  locked_at timestamptz,
+  UNIQUE (subscription_id, meal_date)
+);
+
+CREATE TABLE orders (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  order_code text UNIQUE NOT NULL,          -- e.g. CMK-261216-8421
+  subscription_day_id uuid UNIQUE REFERENCES subscription_days(id),
+  student_id uuid NOT NULL, kitchen_id uuid NOT NULL,
+  pickup_point_id uuid NOT NULL, batch_id uuid,
+  status text NOT NULL CHECK (status IN (
+    'confirmed','paid','preparing','packed','dispatched','arrived',
+    'handed_over','uncollected','exception','refunded','cancelled')),
+  amount_paise integer NOT NULL,
+  qr_jti text UNIQUE NOT NULL,              -- signed QR nonce, single-use
+  confirmed_at timestamptz, dispatched_at timestamptz, delivered_at timestamptz,
+  version integer DEFAULT 1
+);
+
+CREATE TABLE order_events (
+  id bigserial PRIMARY KEY,
+  order_id uuid NOT NULL REFERENCES orders(id),
+  event_type text NOT NULL,                 -- state transition or exception
+  actor_id uuid, actor_role text, device_id text,
+  payload jsonb NOT NULL DEFAULT '{}',
+  occurred_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE batches (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  batch_code text UNIQUE NOT NULL, kitchen_id uuid NOT NULL,
+  rider_id uuid REFERENCES riders(id), pickup_point_count int NOT NULL,
+  status text CHECK (status IN ('planned','dispatched','in_transit','completed','exception')),
+  route_sequence jsonb NOT NULL, dispatched_at timestamptz
+);
+
+CREATE TABLE handovers (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  order_id uuid UNIQUE NOT NULL REFERENCES orders(id),
+  batch_id uuid NOT NULL REFERENCES batches(id),
+  method text CHECK (method IN ('qr','otp')),
+  result text CHECK (result IN ('success','failed')),
+  failure_reason text, verified_by uuid, verified_at timestamptz DEFAULT now()
+);
+
+-- Double-entry wallet ledger: never update a balance without entries
+CREATE TABLE ledger_accounts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_type text CHECK (owner_type IN ('student','platform','kitchen','gateway_clearing')),
+  owner_id uuid, account_type text NOT NULL, currency char(3) DEFAULT 'INR'
+);
+CREATE TABLE ledger_entries (
+  id bigserial PRIMARY KEY,
+  txn_id uuid NOT NULL, account_id uuid NOT NULL REFERENCES ledger_accounts(id),
+  direction char(1) CHECK (direction IN ('D','C')),
+  amount_paise bigint NOT NULL CHECK (amount_paise &gt; 0),
+  reference_type text, reference_id uuid, created_at timestamptz DEFAULT now()
+);
+CREATE INDEX ON ledger_entries (txn_id);
+CREATE INDEX ON orders (kitchen_id, status);
+CREATE INDEX ON subscription_days (meal_date, state);
+CREATE INDEX ON order_events (order_id, occurred_at);</code></pre>
+            </details>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <div><p class="eyebrow">API surface</p><h2>Small, explicit,<br><em>idempotent.</em></h2></div>
+              <p class="section-intro">Mutations carry idempotency keys. Cutoff and dispatch endpoints are internal-only. Clients never decide final price, wallet debit, refund or delivery state.</p>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table api-table">
+                <thead><tr><th>Method</th><th>Endpoint</th><th>Purpose</th><th>Access</th></tr></thead>
+                <tbody>
+                  <tr><td><span class="method post">POST</span></td><td><code>/v1/auth/otp/request</code> · <code>/verify</code></td><td>Phone OTP login, device binding, session issue</td><td>Public, rate-limited</td></tr>
+                  <tr><td><span class="method get">GET</span></td><td><code>/v1/campus/menu?from=&amp;to=</code></td><td>Upcoming menu, allergens, cutoff times</td><td>Student</td></tr>
+                  <tr><td><span class="method post">POST</span></td><td><code>/v1/subscriptions</code></td><td>Create plan + pickup point + diet profile</td><td>Student</td></tr>
+                  <tr><td><span class="method patch">PATCH</span></td><td><code>/v1/subscriptions/:id/days/:date</code></td><td>Skip, swap or modify a meal before cutoff</td><td>Student (own)</td></tr>
+                  <tr><td><span class="method post">POST</span></td><td><code>/v1/subscriptions/:id/pause</code></td><td>Pause dates; extends plan by paused days</td><td>Student (own)</td></tr>
+                  <tr><td><span class="method post">POST</span></td><td><code>/v1/wallet/topups</code></td><td>Create gateway order for wallet credit</td><td>Student</td></tr>
+                  <tr><td><span class="method post">POST</span></td><td><code>/webhooks/payments/:provider</code></td><td>Verify signature; capture, fail or refund; idempotent</td><td>Gateway only</td></tr>
+                  <tr><td><span class="method post">POST</span></td><td><code>/internal/cutoff/run</code></td><td>Lock due days, validate wallet, debit, create orders + QR</td><td>Internal job · dual control</td></tr>
+                  <tr><td><span class="method get">GET</span></td><td><code>/v1/kitchens/:id/prep-list</code></td><td>SKU counts, BOM requirements, packing counts by point</td><td>Kitchen staff</td></tr>
+                  <tr><td><span class="method post">POST</span></td><td><code>/v1/inventory/movements</code></td><td>Receipt, issue, wastage or count adjustment</td><td>Kitchen manager</td></tr>
+                  <tr><td><span class="method post">POST</span></td><td><code>/v1/dispatch/scan</code></td><td>Verify order/bag against batch manifest before dispatch</td><td>Kitchen / dispatcher</td></tr>
+                  <tr><td><span class="method get">GET</span></td><td><code>/v1/rider/batches/today</code></td><td>Assigned manifests, stops, ETAs, cached offline</td><td>Rider (own)</td></tr>
+                  <tr><td><span class="method post">POST</span></td><td><code>/v1/handovers/:orderId/verify</code></td><td>QR nonce or OTP verification; closes handover</td><td>Rider (assigned batch)</td></tr>
+                  <tr><td><span class="method post">POST</span></td><td><code>/v1/orders/:id/exceptions</code></td><td>Failed handover, missing, wrong or damaged meal</td><td>Rider / student / staff</td></tr>
+                  <tr><td><span class="method post">POST</span></td><td><code>/v1/refunds</code></td><td>Policy-checked refund or goodwill credit</td><td>Ops / admin</td></tr>
+                  <tr><td><span class="method get">GET</span></td><td><code>/v1/admin/metrics?campus=&amp;from=&amp;to=</code></td><td>Density, retention, P&amp;L, SLA, waste</td><td>Admin / campus lead</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <div><p class="eyebrow">Identity &amp; authorization</p><h2>Least privilege,<br><em>by campus and role.</em></h2></div>
+              <p class="section-intro">Students see only their own orders and wallet. Kitchen staff see demand and prep for their kitchen, not student phone numbers. Riders see only their assigned batch and the minimum data needed for handover.</p>
+            </div>
+            <div class="auth-grid">
+              <div class="auth-card"><span class="auth-icon"><svg class="icon"><use href="#i-phone"></use></svg></span><h3>Phone-first auth</h3><p>OTP with per-number and per-device rate limits. Short-lived access JWT (15 min) + rotating refresh token stored in httpOnly cookie. No password reuse risk.</p></div>
+              <div class="auth-card"><span class="auth-icon"><svg class="icon"><use href="#i-shield"></use></svg></span><h3>Role-based access</h3><p>Roles: student, rider, kitchen_staff, kitchen_manager, campus_ops, platform_admin. Admin actions require TOTP 2FA and are written to append-only audit logs.</p></div>
+              <div class="auth-card"><span class="auth-icon"><svg class="icon"><use href="#i-dash"></use></svg></span><h3>Row-level scoping</h3><p>Every query is scoped by student_id, kitchen_id, campus_id or batch assignment. Postgres row-level security adds a second boundary behind the API.</p></div>
+              <div class="auth-card"><span class="auth-icon"><svg class="icon"><use href="#i-qr"></use></svg></span><h3>Signed handover tokens</h3><p>QR encodes an order ID + random nonce signed server-side, single-use, valid only in the pickup window. OTP is 6 digits, hashed at rest, max 5 attempts, expires in 10 minutes.</p></div>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <div><p class="eyebrow">Deployment &amp; resilience</p><h2>One campus.<br><em>Two environments. No drama.</em></h2></div>
+              <p class="section-intro">The pilot does not need a multi-region Kubernetes estate. It needs boring deploys, backups, alerts and a documented rollback plan before a single meal is sold.</p>
+            </div>
+            <div class="deploy-grid">
+              <div class="deploy-steps">
+                <div><span>01</span><div><strong>Environments</strong><p><code>staging</code> and <code>production</code>. Preview deploy per pull request. Database migrations reviewed and applied before API rollout.</p></div></div>
+                <div><span>02</span><div><strong>Runtime</strong><p>Docker containers on AWS ECS Fargate / Render in <code>ap-south-1</code> (Mumbai). API behind load balancer; workers run cutoff, notifications and reconciliation jobs separately.</p></div></div>
+                <div><span>03</span><div><strong>Data protection</strong><p>Managed Postgres with daily snapshots and point-in-time recovery. Encrypted at rest and in transit. Monthly restore drill. Payment data stays with the gateway.</p></div></div>
+                <div><span>04</span><div><strong>Observability</strong><p>Sentry for exceptions; structured logs with request IDs; uptime checks; alerts on cutoff job lag, payment webhook failures, dispatch scan failures and high 5xx.</p></div></div>
+                <div><span>05</span><div><strong>Release safety</strong><p>Feature flags for new dispatch or cutoff logic. Cutoff job runs in dry-run mode first. On-call runbook for DB down, gateway down and map API down.</p></div></div>
+              </div>
+              <div class="deploy-side">
+                <p class="eyebrow">Pilot infrastructure budget</p>
+                <div class="infra-budget"><span>Managed Postgres + Redis</span><strong>₹5–9k</strong></div>
+                <div class="infra-budget"><span>API / worker hosting</span><strong>₹4–8k</strong></div>
+                <div class="infra-budget"><span>Object storage + CDN</span><strong>₹1–2k</strong></div>
+                <div class="infra-budget"><span>Maps + messaging</span><strong>₹2–5k</strong></div>
+                <div class="infra-budget"><span>Monitoring + email</span><strong>₹1–2k</strong></div>
+                <div class="infra-total"><span>Estimated monthly</span><strong>₹13–26k</strong></div>
+                <p class="infra-note">Excludes developer salaries, payment gateway per-transaction fees and one-time device / printer purchases. Start on free tiers where possible, but do not compromise backups.</p>
+              </div>
+            </div>
+            <div class="compliance-strip">
+              <span><svg class="icon"><use href="#i-shield"></use></svg> FSSAI kitchen licence + food handler hygiene</span>
+              <span><svg class="icon"><use href="#i-lock"></use></svg> DPDP Act consent + data minimisation</span>
+              <span><svg class="icon"><use href="#i-info"></use></svg> GST invoicing + closed-loop credit review</span>
+              <span><svg class="icon"><use href="#i-bike"></use></svg> Rider insurance + vehicle compliance</span>
+            </div>
+            <p class="table-note">Security and legal notes are design guidance, not legal advice. Confirm food, labour, prepaid-credit, privacy and tax obligations with qualified Indian counsel before taking live payments.</p>
+          </div>
+        </section>
+
+        <!-- ============================ RISKS & ROLLOUT ============================ -->
+        <section id="view-rollout" class="view" aria-labelledby="rollout-title">
+          <div class="page-head compact reveal">
+            <div>
+              <p class="eyebrow">05 · Risks, pilot &amp; rollout</p>
+              <h1 class="display" id="rollout-title">The plan is only as good<br><em>as a boring Tuesday.</em></h1>
+            </div>
+            <div class="page-head-aside">
+              <p>A great opening night proves little. The pilot tests whether the system still works when a rider cancels, the kitchen runs late, the network drops and a student forgets to collect. Build for that Tuesday.</p>
+            </div>
+          </div>
+
+          <div class="section-block first-block">
+            <div class="section-head">
+              <div><p class="eyebrow">Risk register</p><h2>Name the failure<br><em>before it names you.</em></h2></div>
+              <p class="section-intro">Each risk has an owner, an early signal and a pre-agreed response. If a threshold is crossed, the team does not debate in a WhatsApp group at 10:40 PM.</p>
+            </div>
+            <div class="table-scroll">
+              <table class="risk-table">
+                <thead><tr><th>Risk</th><th>Signal</th><th>Mitigation</th><th>Trigger → response</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>Demand stays below 60/night</strong><span>Commercial</span></td><td>Confirmed meals &lt;40 by week 4; trial-to-paid &lt;25%</td><td>Pre-sell 5-meal packs; pick one hostel cluster; cut menu to 2 SKUs; ambassador referrals.</td><td>2 weeks &lt;40 → consolidate pickup points, drop to 3 nights/week, do not add fixed cost.</td></tr>
+                  <tr><td><strong>Kitchen delay or breakdown</strong><span>Operations</span></td><td>Prep variance &gt;15 min; SKU shortage at 9:45 PM</td><td>Backup partner kitchen; simple 3-SKU menu; buffer ingredients for top SKU; hold riders until dispatch scan completes.</td><td>Delay &gt;20 min → auto-notify affected students, credit; &gt;45 min → full refund, no debate.</td></tr>
+                  <tr><td><strong>Rider unavailability</strong><span>Operations</span></td><td>No rider acceptance 45 min before dispatch</td><td>3 active + 2 backup riders; guaranteed minimum shift payout; route grouped by walking distance.</td><td>No assignment by 9:30 PM → activate backup; if still uncovered, merge batches and notify ETA change.</td></tr>
+                  <tr><td><strong>Order mix-up</strong><span>Trust</span></td><td>Handover mismatch or complaint tag “wrong meal”</td><td>QR at dispatch, colour-coded pickup labels, name initials + order code, single bag rule, OTP at handover.</td><td>Any mismatch → resolve on the spot, log root cause, full refund; repeated SKU/pickup error → retrain/redesign packing.</td></tr>
+                  <tr><td><strong>Uncollected meals</strong><span>Operations</span></td><td>Student no-show at window + 20 min</td><td>Two reminders; 20-minute grace; authorised friend collection with OTP; clear no-refund policy after cutoff.</td><td>First incident → one goodwill credit if ops confirms; repeated (2 in 14 days) → pause plan, require prepaid confirmation.</td></tr>
+                  <tr><td><strong>Food safety incident</strong><span>Existential</span></td><td>Illness report, seal breach, temperature log miss</td><td>FSSAI-licensed kitchen; temperature logs; tamper-evident seals; 4-hour discard rule; batch traceability; insurance.</td><td>Any credible report → isolate batch, stop service, refund all affected, document, notify authorities as required. Never re-serve returned food.</td></tr>
+                  <tr><td><strong>Payment / ledger error</strong><span>Financial</span></td><td>Webhook lag, duplicate debit, wallet mismatch</td><td>Idempotency keys; double-entry ledger; daily gateway reconciliation; server-side pricing only.</td><td>Any unmatched txn → freeze affected wallet, reconcile within 24h, refund duplicate immediately.</td></tr>
+                  <tr><td><strong>Campus approval withdrawn</strong><span>Institutional</span></td><td>MOU stall or pickup point denied</td><td>Written MOU with hostel office; student welfare framing; alternative private pickup points within 300 m.</td><td>Lose a point → move to backup point within 24h; lose campus access → pause campus, do not operate informally.</td></tr>
+                  <tr><td><strong>Central overhead outruns nodes</strong><span>Financial</span></td><td>Platform contribution &lt; central burn for 2 months</td><td>Variable central costs; no senior hires before 2 profitable nodes; one market at a time; weekly cash review.</td><td>Runway &lt;5 months → cut growth spend, reduce menu, pause expansion; keep only nodes with positive contribution.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <div><p class="eyebrow">Edge-case playbook</p><h2>Design the exception.<br><em>The happy path is easy.</em></h2></div>
+              <p class="section-intro">These are the operating rules the software should encode. The goal is not to eliminate every failure; it is to make each failure cheap, traceable and fair.</p>
+            </div>
+            <div class="edge-grid">
+              <article class="edge-card"><div class="edge-top"><span class="edge-icon"><svg class="icon"><use href="#i-alert"></use></svg></span><h3>Sudden demand surge</h3></div><p><strong>Trigger:</strong> >20% above forecast or >capacity after cutoff.</p><ul><li>Waitlist opens instead of overpromising; orders not confirmed are never charged.</li><li>Kitchen uses buffer stock for top SKU; extra cook called only if 40+ extra meals before 9 PM.</li><li>Additional rider loop activated; affected students get a firm revised ETA, not silence.</li></ul></article>
+              <article class="edge-card"><div class="edge-top"><span class="edge-icon"><svg class="icon"><use href="#i-box"></use></svg></span><h3>Ingredient shortage</h3></div><p><strong>Trigger:</strong> stock below BOM need at prep check.</p><ul><li>Approved substitution within same diet and allergen profile.</li><li>Student notified before dispatch; may accept substitute with ₹25 credit or take full refund.</li><li>Root cause logged; supplier scorecard updated.</li></ul></article>
+              <article class="edge-card"><div class="edge-top"><span class="edge-icon"><svg class="icon"><use href="#i-wallet"></use></svg></span><h3>Payment failure</h3></div><p><strong>Trigger:</strong> wallet insufficient or gateway failure at cutoff.</p><ul><li>Three retries by 8:15 PM, then order stays unconfirmed and no food is prepared.</li><li>Student gets payment link and clear deadline; no silent negative balance.</li><li>Gateway succeeds but order missed: auto-refund or next-night credit at student&rsquo;s choice.</li></ul></article>
+              <article class="edge-card"><div class="edge-top"><span class="edge-icon"><svg class="icon"><use href="#i-route"></use></svg></span><h3>Network dead zone</h3></div><p><strong>Trigger:</strong> rider app offline at hostel gate.</p><ul><li>Manifest, route and signed QR verifier cached before dispatch.</li><li>Scans queue locally with timestamp; sync when online. Signed QR is valid offline; OTP needs network.</li><li>Kitchen and admin see “offline / stale” badge after 3 minutes without heartbeat.</li></ul></article>
+              <article class="edge-card"><div class="edge-top"><span class="edge-icon"><svg class="icon"><use href="#i-clock"></use></svg></span><h3>Student cancellation</h3></div><p><strong>Trigger:</strong> student wants to cancel after cutoff.</p><ul><li>No cancellation after cutoff; UI shows why and when the next cutoff is.</li><li>If kitchen or rider fails, student gets refund automatically.</li><li>Pause/skip before cutoff always free; plan extends.</li></ul></article>
+              <article class="edge-card"><div class="edge-top"><span class="edge-icon"><svg class="icon"><use href="#i-refresh"></use></svg></span><h3>Refund request</h3></div><p><strong>Trigger:</strong> late, wrong, missing, cold or safety concern.</p><ul><li>Reason code + optional photo; policy engine decides. Auto-refund where possible.</li><li>Source refund in 3–5 working days, or instant wallet credit with bonus only if chosen.</li><li>Appeal to campus ops within 7 days; every denial has a written reason.</li></ul></article>
+            </div>
+          </div>
+
+          <div class="section-block dark-block">
+            <div class="section-head">
+              <div><p class="eyebrow light">MVP roadmap</p><h2>Twelve weeks.<br><em>No wasted features.</em></h2></div>
+              <p class="section-intro">Software follows a concierge test, not the other way round. Prove someone will prepay and collect before building all four dashboards. Then build only the loop that the pilot operates every night.</p>
+            </div>
+            <div class="roadmap">
+              <div class="roadmap-phase">
+                <div class="phase-head"><span>Weeks 0–2</span><strong>Discover &amp; sign</strong></div>
+                <ul><li>25 student interviews across 3 hostels</li><li>Kitchen partner shortlist + menu costing</li><li>FSSAI / campus MOU checklist</li><li>Landing page + ₹99 refundable deposit test</li></ul>
+                <span class="phase-out">Exit: 1 kitchen partner, 1 campus contact, 30 deposits</span>
+              </div>
+              <div class="roadmap-phase">
+                <div class="phase-head"><span>Weeks 3–4</span><strong>Concierge pilot</strong></div>
+                <ul><li>One menu, Thursday–Sunday, 2 pickup points</li><li>Google Form + UPI payment + spreadsheet ops</li><li>Manual rider WhatsApp coordination</li><li>Daily P&amp;L and exception log</li></ul>
+                <span class="phase-out">Exit: 150 meals served, ≥92% collected, ≥30% repeat</span>
+              </div>
+              <div class="roadmap-phase">
+                <div class="phase-head"><span>Weeks 5–8</span><strong>Build the loop</strong></div>
+                <ul><li>Student PWA: plans, wallet, skip, pass</li><li>Cutoff engine + ledger + payment webhooks</li><li>Kitchen prep, inventory and dispatch scan</li><li>Rider PWA with offline manifest + OTP</li><li>Admin density view and exception queue</li></ul>
+                <span class="phase-out">Exit: 5 consecutive error-free dry-run nights</span>
+              </div>
+              <div class="roadmap-phase">
+                <div class="phase-head"><span>Weeks 9–12</span><strong>Run the pilot</strong></div>
+                <ul><li>450-seat campus launch, 3–5 pickup points</li><li>Cutoff at 8 PM, dispatch 10 PM, window 10:30–11:15 PM</li><li>Nightly ops review; weekly cohort + unit economics</li><li>Manual planning before AI forecasting</li></ul>
+                <span class="phase-out">Exit: 100+ meals/night, positive node contribution, retention gate</span>
+              </div>
+            </div>
+            <div class="mvp-scope">
+              <div><h4>In the MVP</h4><span>Phone OTP auth</span><span>3 / 5 / 7-night plans</span><span>8 PM cutoff job</span><span>Prepaid wallet ledger</span><span>Hosted payments + refunds</span><span>Kitchen prep list + BOM</span><span>QR + OTP handover</span><span>Batch manifest + route</span><span>Admin density + P&amp;L</span><span>Push/SMS notifications</span></div>
+              <div class="out"><h4>Not in the MVP</h4><span>AI forecasting in production</span><span>Personalised recommendations</span><span>On-demand ordering</span><span>Door-to-door delivery</span><span>Open wallet / P2P</span><span>20+ menu SKUs</span><span>Dynamic pricing</span><span>Multi-city expansion</span></div>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <div><p class="eyebrow">Pilot design · one university</p><h2>One campus.<br><em>Eight weeks. No hiding.</em></h2></div>
+              <p class="section-intro">The goal is not a pretty launch. It is a clean answer to one question: can this campus repeatedly deliver 100+ confirmed late-night meals at a positive node contribution and acceptable trust metrics?</p>
+            </div>
+            <div class="pilot-grid">
+              <div class="campus-profile">
+                <p class="eyebrow">Ideal pilot campus profile</p>
+                <h3>Dense enough to batch. Small enough to control.</h3>
+                <div class="profile-row"><span>Resident students</span><strong>4,000–8,000</strong></div>
+                <div class="profile-row"><span>Hostels in 2 km radius</span><strong>4–6</strong></div>
+                <div class="profile-row"><span>Partner kitchen distance</span><strong>&lt;3 km</strong></div>
+                <div class="profile-row"><span>Pickup points</span><strong>3–5 supervised gates</strong></div>
+                <div class="profile-row"><span>Service window</span><strong>10:15 PM–12:00 AM</strong></div>
+                <div class="profile-row"><span>Menu</span><strong>3 SKUs + 1 seasonal</strong></div>
+                <div class="profile-row"><span>Kitchen model</span><strong>Partner spare capacity</strong></div>
+                <div class="profile-row"><span>Target by week 8</span><strong>100–130 meals/night</strong></div>
+                <p class="profile-note">Pick a campus with weak late-night supply, active hostel culture and a kitchen partner willing to dedicate a 9 PM–1 AM shift. Do not start with a commuter-heavy campus or a multi-campus route.</p>
+              </div>
+              <div class="pilot-timeline">
+                <p class="eyebrow">The eight-week operating experiment</p>
+                <div class="pilot-week"><span>W1</span><div><strong>Controlled launch</strong><p>25–35 subscribers, one hostel cluster, 2 pickup points. Founder on ground every night. Measure collection and prep time.</p></div><em>Target: 35 meals</em></div>
+                <div class="pilot-week"><span>W2</span><div><strong>Tighten the loop</strong><p>Fix top 3 friction points. Test reminder timing at 6 PM vs 7 PM. Introduce breakfast? No.</p></div><em>Target: 45 meals</em></div>
+                <div class="pilot-week"><span>W3</span><div><strong>Second cluster</strong><p>Add 2 pickup points. Test one price pack (₹129 vs ₹139 for 3-meal pack? No — keep ₹129, test pack length).</p></div><em>Target: 60 meals</em></div>
+                <div class="pilot-week"><span>W4</span><div><strong>Density gate 01</strong><p>Cohort review. If &lt;40 average for 2 weeks, consolidate points and reduce fixed cost before continuing.</p></div><em>Gate: ≥60</em></div>
+                <div class="pilot-week"><span>W5</span><div><strong>Rider batching</strong><p>Move from 2 routes to 1 batch per rider where possible. Test offline scan and backup rider call tree.</p></div><em>Target: 75 meals</em></div>
+                <div class="pilot-week"><span>W6</span><div><strong>Menu &amp; prep optimization</strong><p>Drop the lowest-margin SKU. Compare actual vs standard BOM. Introduce wastage log discipline.</p></div><em>Gate: waste &lt;5%</em></div>
+                <div class="pilot-week"><span>W7</span><div><strong>Density gate 02</strong><p>Review 4-week retention, contribution per meal, on-time and issue rate. Test B2B exam-week box with one club.</p></div><em>Gate: ≥100</em></div>
+                <div class="pilot-week"><span>W8</span><div><strong>Go / improve / stop</strong><p>Write the campus playbook. Decide: scale to second kitchen, fix one failing metric for 4 weeks, or stop.</p></div><em>Decision week</em></div>
+              </div>
+            </div>
+            <div class="team-budget-grid">
+              <div class="team-card">
+                <p class="eyebrow">Lean pilot team</p>
+                <div class="team-row"><strong>Founder / campus lead</strong><span>Ops, partnerships, nightly command</span></div>
+                <div class="team-row"><strong>2 engineers</strong><span>Backend + frontend/PWA</span></div>
+                <div class="team-row"><strong>Kitchen partner manager</strong><span>From partner kitchen</span></div>
+                <div class="team-row"><strong>2 cooks + 1 helper</strong><span>Evening shift</span></div>
+                <div class="team-row"><strong>3 riders + 1 backup</strong><span>Rotating shifts</span></div>
+                <div class="team-row"><strong>2 campus ambassadors</strong><span>Part-time student promoters</span></div>
+                <p class="profile-note">The founder must be on the ground for the first 14 nights. Dashboards do not catch a leaking seal or a slow pickup desk.</p>
+              </div>
+              <div class="budget-card">
+                <p class="eyebrow">12-week pilot budget · illustrative</p>
+                <div class="budget-row"><span>Kitchen partner setup + packaging</span><strong>₹75,000</strong></div>
+                <div class="budget-row"><span>Rider payouts + backup retainer</span><strong>₹1,10,000</strong></div>
+                <div class="budget-row"><span>Tech, infra, SMS, maps</span><strong>₹45,000</strong></div>
+                <div class="budget-row"><span>Campus marketing + tastings</span><strong>₹60,000</strong></div>
+                <div class="budget-row"><span>Legal, FSSAI, insurance, counsel</span><strong>₹65,000</strong></div>
+                <div class="budget-row"><span>Ambassadors + ops contingency</span><strong>₹55,000</strong></div>
+                <div class="budget-total"><span>Total pilot envelope</span><strong>₹4.1L</strong></div>
+                <p class="profile-note">Excludes founder and engineering salaries if sweat equity. Actual food cost is recovered through meal revenue; this budget covers launch costs, not full working capital.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <div><p class="eyebrow">Go / no-go scorecard</p><h2>What earns the right<br><em>to scale.</em></h2></div>
+              <p class="section-intro">At week 8, the pilot is judged on these gates. Missing one is a signal to investigate; missing several is a signal to stop and rethink, not to spend on growth.</p>
+            </div>
+            <div class="gate-grid">
+              <div class="gate-card"><span class="gate-num">01</span><h3>Demand</h3><strong>100+ / night</strong><p>sustained for 7 consecutive operating nights without discounting.</p></div>
+              <div class="gate-card"><span class="gate-num">02</span><h3>Node contribution</h3><strong>Positive</strong><p>after food, packaging, delivery, gateway, GST and kitchen fixed cost.</p></div>
+              <div class="gate-card"><span class="gate-num">03</span><h3>Collection</h3><strong>≥92%</strong><p>of confirmed meals collected inside the pickup window.</p></div>
+              <div class="gate-card"><span class="gate-num">04</span><h3>Reliability</h3><strong>≥90% on time</strong><p>and ≥98% order accuracy at first handover.</p></div>
+              <div class="gate-card"><span class="gate-num">05</span><h3>Wastage</h3><strong>&lt;3%</strong><p>of prepared meals discarded for ops or spoilage reasons.</p></div>
+              <div class="gate-card"><span class="gate-num">06</span><h3>Retention</h3><strong>≥55%</strong><p>of a paid cohort still active or renewed at week four.</p></div>
+            </div>
+          </div>
+
+          <div class="section-block dark-block">
+            <div class="section-head">
+              <div><p class="eyebrow light">Scale strategy</p><h2>Replicate the node.<br><em>Not the city.</em></h2></div>
+              <p class="section-intro">Growth is a sequence of dense campus nodes sharing a central operating system. Each new campus must pass the same density and contribution gates; geography is only expanded when the playbook works without the founder in the room.</p>
+            </div>
+            <div class="scale-steps">
+              <div class="scale-step"><span class="scale-horizon">Months 0–4</span><h3>Prove one campus</h3><p>1 partner kitchen, 3–5 pickup points, 100+ meals/night, positive node contribution, 92% collection. Document every SOP.</p><div class="scale-metric"><span>Exit metric</span><strong>1 playbook</strong></div></div>
+              <div class="scale-arrow"><svg class="icon"><use href="#i-arrow"></use></svg></div>
+              <div class="scale-step"><span class="scale-horizon">Months 5–9</span><h3>Three campuses, one city</h3><p>Hire a campus ops lead per node. Shared central kitchen only where route time and food safety allow. Central overhead stays variable.</p><div class="scale-metric"><span>Exit metric</span><strong>3 profitable nodes</strong></div></div>
+              <div class="scale-arrow"><svg class="icon"><use href="#i-arrow"></use></svg></div>
+              <div class="scale-step"><span class="scale-horizon">Months 10–18</span><h3>City cluster</h3><p>Hub-and-spoke production: central prep/commissary for shelf-stable components, finishing kitchens near campuses. Regional manager + quality audits.</p><div class="scale-metric"><span>Exit metric</span><strong>Positive platform P&amp;L</strong></div></div>
+              <div class="scale-arrow"><svg class="icon"><use href="#i-arrow"></use></svg></div>
+              <div class="scale-step"><span class="scale-horizon">18+ months</span><h3>Multi-city playbook</h3><p>Only after 2 consecutive quarters of positive platform contribution. Enter one campus per new city with a local kitchen partner and regional ops lead.</p><div class="scale-metric"><span>Exit metric</span><strong>Repeatable density</strong></div></div>
+            </div>
+            <div class="scale-rules">
+              <div><h4>Campus expansion scorecard</h4><ul><li>≥4,000 resident students and 4+ hostels within 2 km</li><li>Weak late-night food supply and late study culture</li><li>Partner kitchen with spare 9 PM–1 AM capacity</li><li>Supportive hostel administration and 3 pickup points</li><li>Nightly density potential ≥100 meals at maturity</li><li>No need for discounts to reach 60 meals/night</li></ul></div>
+              <div><h4>Non-negotiables at every node</h4><ul><li>8 PM cutoff integrity and auto-debit ledger</li><li>One kitchen, one menu, one route plan per night</li><li>QR dispatch scan and OTP / QR handover on every meal</li><li>Batch density ≥15 meals per route</li><li>Wastage logged daily by SKU</li><li>Food safety audit and rider insurance current</li></ul></div>
+              <div><h4>What would make us stop</h4><ul><li>Two consecutive 8-week cohorts below 60 meals/night</li><li>Contribution per meal below ₹20 after two menu revisions</li><li>Food-safety incident caused by a process breach</li><li>No path to platform contribution positive with 3 nodes</li><li>Customer trust metrics (collection, accuracy) structurally failing</li></ul></div>
+            </div>
+          </div>
+
+          <div class="section-block final-block">
+            <p class="eyebrow">The one-slide pitch</p>
+            <div class="pitch-card">
+              <div class="pitch-main">
+                <span class="pill pill-warm">Campus Midnight Kitchen</span>
+                <h2>Students subscribe to dinner.<br>Kitchens cook only what&rsquo;s confirmed.<br>Riders move batches, not single orders.</h2>
+                <p>One university. One partner kitchen. Three to five pickup points. A hard 8 PM cutoff, a prepaid wallet, QR + OTP handover. Prove 100+ confirmed meals a night at positive contribution, then replicate the node.</p>
+              </div>
+              <div class="pitch-numbers">
+                <div><span>Price</span><strong>₹129</strong></div>
+                <div><span>Contribution</span><strong>₹36.82</strong></div>
+                <div><span>Node break-even</span><strong>~60/night</strong></div>
+                <div><span>Pilot target</span><strong>100+/night</strong></div>
+              </div>
+            </div>
+            <div class="disclaimer"><svg class="icon"><use href="#i-info"></use></svg><p>This is a student-venture / startup proposal and interactive prototype. Financials are illustrative and must be validated with real quotes, demand tests and local legal advice. All dashboard data is simulated. No third-party wallet API, restaurant marketplace or proprietary data is assumed.</p></div>
+          </div>
+        </section>
+
+        <!-- ============================ LIVE PROTOTYPE ============================ -->
+        <section id="view-dashboard" class="view dashboard-view" aria-label="Interactive prototype">
+          <div class="demo-bar reveal">
+            <div class="demo-bar-info">
+              <span class="demo-sim"><i></i> Simulation</span>
+              <div><strong>Operating night</strong><span id="demoDateLabel">Wed · 16 Dec · 10:12 PM</span></div>
+            </div>
+            <div class="role-switch" role="tablist" aria-label="Switch dashboard role">
+              <button class="role-tab active" data-dashboard-role="student" role="tab"><svg class="icon"><use href="#i-user"></use></svg><span>Student</span></button>
+              <button class="role-tab" data-dashboard-role="kitchen" role="tab"><svg class="icon"><use href="#i-chef"></use></svg><span>Kitchen</span></button>
+              <button class="role-tab" data-dashboard-role="rider" role="tab"><svg class="icon"><use href="#i-bike"></use></svg><span>Rider</span></button>
+              <button class="role-tab" data-dashboard-role="admin" role="tab"><svg class="icon"><use href="#i-dash"></use></svg><span>Admin</span></button>
+            </div>
+            <div class="demo-bar-actions">
+              <span class="demo-offline"><span class="live-dot"></span> Sync healthy</span>
+              <button class="btn btn-ghost btn-sm" id="resetDemo"><svg class="icon"><use href="#i-refresh"></use></svg> Reset demo</button>
+            </div>
+          </div>
+          <div id="dashboardCanvas" class="dashboard-canvas"></div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="modal-root" id="modalRoot" aria-hidden="true"></div>
+</body>
+</html>
