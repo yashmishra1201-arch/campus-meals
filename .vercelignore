@@ -1,0 +1,8 @@
+src
+client
+dist-client
+dist-server
+node_modules
+*.ts
+package.json
+tsconfig.json
