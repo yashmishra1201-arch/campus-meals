@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Campus Operations Admin — Campus Meals</title>
+  <link rel="stylesheet" href="/portal.css" />
+  <link rel="stylesheet" href="/mcp-centre.css" />
+  <script type="module" src="/dist-client/portal-admin.js"></script>
+</head>
+<body class="cm-portal-body">
+  <div class="cm-portal-shell">
+    <aside class="cm-portal-sidebar">
+      <a class="cm-brand" href="/"><span class="cm-brand-mark">CM</span><span>Campus Meals</span></a>
+      <nav class="cm-portal-nav">
+        <button class="active" data-ad-tab="overview">Operations Overview</button>
+        <button data-ad-tab="orders">Orders &amp; Cancellations</button>
+        <button data-ad-tab="pickups">Pickup Points &amp; Slots</button>
+        <button data-ad-tab="directory">Students, Riders &amp; Kitchens</button>
+        <button data-ad-tab="mcp">Swiggy MCP Centre</button>
+      </nav>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <a class="cm-btn cm-btn-outline cm-btn-sm" href="/super-admin/login">Super Admin Portal</a>
+        <button class="cm-btn cm-btn-ghost cm-btn-sm" id="adLogoutBtn">Sign Out</button>
+      </div>
+    </aside>
+
+    <div class="cm-portal-main">
+      <header class="cm-portal-topbar">
+        <strong id="adTopTitle">Campus Operations Admin</strong>
+        <span class="cm-pill cm-pill-orange" id="adUserBadge">Ops Admin</span>
+      </header>
+      <main class="cm-portal-content" id="adCanvas">
+        <div class="cm-card"><p>Loading Operations Admin…</p></div>
+      </main>
+    </div>
+  </div>
+  <div class="cm-toast" id="adToast"></div>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Super Admin Sign In — Campus Meals</title>
+  <link rel="stylesheet" href="/super-admin.css" />
+  <script type="module" src="/dist-client/super-admin-login.js"></script>
+</head>
+<body class="sa-login-body">
+  <main class="sa-login-wrap">
+    <section class="sa-login-card" aria-label="Super Admin Sign In">
+      <div class="sa-login-brand">
+        <span class="sa-brand-badge">CM</span>
+        <div>
+          <strong>Campus Meals</strong>
+          <span>Enterprise Super Admin</span>
+        </div>
+      </div>
+
+      <h1>Super Admin Sign In</h1>
+      <p class="sa-muted">Sign in with your Super Admin credentials.</p>
+
+      <div id="loginError" class="sa-alert-error" role="alert" aria-live="polite" hidden></div>
+
+      <form id="saLoginForm" class="sa-form">
+        <label class="sa-field">
+          <span>Username</span>
+          <input id="saUsername" type="text" autocomplete="username" required placeholder="Enter Super Admin username" />
+        </label>
+
+        <label class="sa-field">
+          <span>Password</span>
+          <div class="sa-pass-wrap">
+            <input id="saPassword" type="password" autocomplete="current-password" required placeholder="Enter password" />
+            <button type="button" id="togglePassBtn" class="sa-pass-toggle" aria-label="Show password" aria-pressed="false">Show</button>
+          </div>
+        </label>
+
+        <button type="submit" id="saSubmitBtn" class="sa-btn sa-btn-primary sa-btn-full">Sign In to Super Admin</button>
+      </form>
+
+      <div class="sa-login-foot">
+        <a href="/">← Return to Campus Meals</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

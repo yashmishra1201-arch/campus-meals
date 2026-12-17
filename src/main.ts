@@ -3,6 +3,8 @@
    A self-contained TypeScript simulation + explanatory calculator.
    ========================================================= */
 
+import { initSwiggyMcpCentre, refreshMcpCentreData, renderSwiggyMcpCentre } from './mcp-centre.js';
+
 type MenuItem = {
   name: string;
   short: string;
@@ -272,6 +274,7 @@ const DEFAULT_STATE: AppState = {
 const STORAGE_KEY = 'campus-midnight-kitchen-demo-v1';
 let state: AppState = loadState();
 let dashboardRole: DashboardRole = 'student';
+let adminMode: 'ops' | 'mcp' = 'ops';
 
 function loadState(): AppState {
   try {
@@ -358,25 +361,37 @@ const VIEW_META: Record<string, { crumb: string; title: string }> = {
   student: { crumb: 'Student app', title: 'Student app — Campus Midnight Kitchen' },
   kitchen: { crumb: 'Kitchen ops', title: 'Kitchen ops — Campus Midnight Kitchen' },
   rider: { crumb: 'Rider app', title: 'Rider app — Campus Midnight Kitchen' },
-  admin: { crumb: 'Admin control room', title: 'Admin control room — Campus Midnight Kitchen' }
+  admin: { crumb: 'Admin control room', title: 'Admin control room — Campus Midnight Kitchen' },
+  'admin-mcp': { crumb: 'Swiggy MCP Centre', title: 'Swiggy MCP Centre — Campus Midnight Kitchen' }
 };
 const ROLE_VIEWS: DashboardRole[] = ['student', 'kitchen', 'rider', 'admin'];
 
 function showView(requested: string, options: { updateHash?: boolean; keepScroll?: boolean } = {}) {
-  const isRole = ROLE_VIEWS.includes(requested as DashboardRole);
+  const isMcpRoute = requested === 'admin-mcp';
+  const effectiveRole = isMcpRoute ? 'admin' : requested;
+  const isRole = ROLE_VIEWS.includes(effectiveRole as DashboardRole);
   const view = isRole ? 'dashboard' : requested;
   const target = document.getElementById(`view-${view}`);
   if (!target) return;
 
+  if (isMcpRoute) {
+    adminMode = 'mcp';
+    void refreshMcpCentreData();
+  } else if (requested === 'admin') {
+    adminMode = 'ops';
+  }
+
   if (isRole) {
-    dashboardRole = requested as DashboardRole;
+    dashboardRole = effectiveRole as DashboardRole;
     renderDashboard(dashboardRole);
   }
 
   $$('.view').forEach((el) => el.classList.toggle('active', el === target));
   $$('.nav-link').forEach((link) => {
     const isDashboard = link.classList.contains('nav-role');
-    const active = isDashboard ? link.dataset.role === requested : (!isRole && link.dataset.view === requested);
+    const active = isDashboard
+      ? link.dataset.role === requested || (requested === 'admin-mcp' && link.dataset.role === 'admin-mcp')
+      : (!isRole && link.dataset.view === requested);
     link.classList.toggle('active', active);
   });
 
@@ -765,6 +780,11 @@ function initApp() {
   $('#resetDemo')?.addEventListener('click', resetDemo);
 
   initCalculator();
+  initSwiggyMcpCentre(toast, () => {
+    if (dashboardRole === 'admin' && adminMode === 'mcp') {
+      renderAdmin();
+    }
+  });
   renderDashboard(dashboardRole);
 
   const hash = window.location.hash.replace('#', '');
@@ -853,6 +873,13 @@ function handleGlobalClick(event: MouseEvent): void {
   if (adminRange) {
     state.adminRange = Number(adminRange.dataset.adminRange);
     saveState();
+    renderAdmin();
+    return;
+  }
+  const adminModeBtn = target.closest('[data-admin-mode]') as HTMLElement | null;
+  if (adminModeBtn?.dataset.adminMode) {
+    adminMode = adminModeBtn.dataset.adminMode === 'mcp' ? 'mcp' : 'ops';
+    if (adminMode === 'mcp') void refreshMcpCentreData();
     renderAdmin();
     return;
   }
@@ -1728,6 +1755,14 @@ function demandChartMarkup(range: number): string {
 function renderAdmin() {
   const canvas = $('#dashboardCanvas');
   if (!canvas) return;
+  const modeBar = `<div class="smcp-mode-bar">
+    <button class="smcp-mode-btn ${adminMode === 'ops' ? 'active' : ''}" data-admin-mode="ops">Operations Room</button>
+    <button class="smcp-mode-btn ${adminMode === 'mcp' ? 'active' : ''}" data-admin-mode="mcp">Swiggy MCP Centre</button>
+  </div>`;
+  if (adminMode === 'mcp') {
+    canvas.innerHTML = `<div class="dash-page">${modeBar}${renderSwiggyMcpCentre()}</div>`;
+    return;
+  }
   normalizeRiderStops();
   const points = [
     { label: 'Ganga Block A', meals: 38, batch: 'B-204', contribution: '₹38.20', status: 'Healthy' },
@@ -1746,6 +1781,7 @@ function renderAdmin() {
   const awaiting = 146 - state.kitchen.verified;
 
   canvas.innerHTML = `<div class="dash-page">
+    ${modeBar}
     ${dashboardHeading({
       kicker: 'Campus control room · kitchen 01',
       title: 'The whole night,<br><em>in one room.</em>',
@@ -1846,7 +1882,19 @@ function handleGlobalChange(event: Event): void {
 }
 
 /* ------------------------- boot ------------------------- */
-document.addEventListener('DOMContentLoaded', () => {
+function bootApp(): void {
   document.addEventListener('change', handleGlobalChange);
+  window.addEventListener('hashchange', () => {
+    const hash = window.location.hash.replace('#', '');
+    if (hash && (VIEW_META[hash] || hash === 'dashboard')) {
+      showView(hash === 'dashboard' ? dashboardRole : hash, { updateHash: false });
+    }
+  });
   initApp();
-});
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', bootApp);
+} else {
+  bootApp();
+}
