@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Super Admin Console — Campus Meals</title>
+  <link rel="stylesheet" href="/mcp-centre.css" />
+  <link rel="stylesheet" href="/super-admin.css" />
+  <script type="module" src="/dist-client/super-admin.js"></script>
+</head>
+<body class="sa-body">
+  <div class="sa-shell">
+    <aside class="sa-sidebar" id="saSidebar">
+      <div class="sa-side-brand">
+        <span class="sa-brand-badge">CM</span>
+        <div>
+          <strong>Campus Meals</strong>
+          <span>Super Admin</span>
+        </div>
+      </div>
+
+      <nav class="sa-nav" aria-label="Super Admin navigation">
+        <button class="sa-nav-item active" data-sa-view="overview">Overview</button>
+        <button class="sa-nav-item" data-sa-view="mcp">Swiggy MCP Centre</button>
+        <button class="sa-nav-item" data-sa-view="discovery">Restaurant Discovery</button>
+        <button class="sa-nav-item" data-sa-view="partners">Partner Management</button>
+        <button class="sa-nav-item" data-sa-view="menus">Menu Management</button>
+        <button class="sa-nav-item" data-sa-view="users">User Management</button>
+        <button class="sa-nav-item" data-sa-view="orders">Order Monitoring</button>
+        <button class="sa-nav-item" data-sa-view="integrations">Integrations</button>
+        <button class="sa-nav-item" data-sa-view="settings">System Settings</button>
+        <button class="sa-nav-item" data-sa-view="audit">Security &amp; Audit Logs</button>
+      </nav>
+
+      <div class="sa-side-foot">
+        <a class="sa-back-link" href="/">← Public / Ops Portal</a>
+      </div>
+    </aside>
+
+    <div class="sa-main">
+      <header class="sa-topbar">
+        <div class="sa-topbar-left">
+          <button class="sa-btn sa-btn-ghost sa-mobile-toggle" id="saMenuToggle">Menu</button>
+          <strong id="saTopTitle">Overview</strong>
+        </div>
+        <div class="sa-topbar-right">
+          <span class="sa-user-pill" id="saUserPill">Super Admin</span>
+          <button class="sa-btn sa-btn-ghost" id="saLogoutBtn">Sign Out</button>
+        </div>
+      </header>
+
+      <main class="sa-content" id="saCanvas">
+        <div class="sa-card"><p class="sa-muted">Verifying Super Admin session…</p></div>
+      </main>
+    </div>
+  </div>
+  <div class="toast" id="saToast" role="status" aria-live="polite"></div>
+</body>
+</html>

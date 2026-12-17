@@ -4,11 +4,29 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.json && node -e \"const fs = require('node:fs'); fs.mkdirSync('public/dist-client', { recursive: true }); for (const file of ['index.html', 'styles.css']) fs.copyFileSync(file, 'public/' + file); for (const file of fs.readdirSync('dist-client')) fs.copyFileSync('dist-client/' + file, 'public/dist-client/' + file);\"",
-    "start": "npm run build && node dist-server/local-server.js"
+    "build": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.server.json && npx esbuild src/main.ts src/public-home.ts src/login.ts src/portal-student.ts src/portal-rider.ts src/portal-restaurant.ts src/portal-admin.ts src/super-admin-login.ts src/super-admin.ts --bundle --format=esm --splitting --platform=browser --outdir=public/dist-client && node -e \"const fs = require('node:fs'); fs.mkdirSync('public/assets', { recursive: true }); for (const f of fs.readdirSync('assets')) fs.copyFileSync('assets/' + f, 'public/assets/' + f); for (const file of ['index.html', 'about.html', 'contact.html', 'login.html', 'portal.css', 'mcp-centre.css', 'portal-student.html', 'portal-rider.html', 'portal-restaurant.html', 'portal-admin.html', 'styles.css', 'super-admin-login.html', 'super-admin.html', 'super-admin.css']) fs.copyFileSync(file, 'public/' + file);\"",
+    "start": "npm run build && node dist-server/server/local-server.js",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:migrate-json": "tsc -p tsconfig.server.json && node dist-server/db/migrate-json.js",
+    "db:test": "tsc -p tsconfig.server.json && node dist-server/db/test-postgres.js"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "@types/ws": "^8.18.2",
+    "@webgpu/types": "^0.1.74",
+    "drizzle-kit": "^0.31.11",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.0",
     "typescript": "^5.9.0"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
+    "@vgpu/wgsl": "^0.6.0",
+    "dotenv": "^18.0.10",
+    "drizzle-orm": "^0.45.4",
+    "motion": "^15.0.3",
+    "vgpu": "^0.6.0",
+    "ws": "^8.23.3"
   }
 }

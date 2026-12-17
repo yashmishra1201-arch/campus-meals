@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Contact &amp; Partnerships — Campus Meals</title>
+  <link rel="stylesheet" href="/portal.css" />
+</head>
+<body class="cm-auth-body">
+  <header class="cm-nav">
+    <div class="cm-nav-inner">
+      <a class="cm-brand" href="/"><span class="cm-brand-mark">CM</span><span>Campus Meals</span></a>
+      <div class="cm-nav-actions">
+        <a class="cm-btn cm-btn-outline cm-btn-sm" href="/">Home</a>
+        <a class="cm-btn cm-btn-primary cm-btn-sm" href="/login">Sign In</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="cm-contact-wrap">
+    <div class="cm-contact-grid">
+      <section class="cm-contact-info" aria-label="Contact information">
+        <div>
+          <span class="cm-eyebrow">Campus Operations Desk</span>
+          <h1 style="margin:4px 0 10px;font-size:30px;line-height:1.2">Partner, Ride, or Ask Support</h1>
+          <p style="color:var(--cm-muted);margin:0;font-size:15px">
+            Reach our campus operations team for student subscription help, partner kitchen onboarding, or hostel-loop rider inquiries. All messages persist directly to our operations database for Admin review.
+          </p>
+        </div>
+
+        <div class="cm-contact-channel">
+          <strong>Student Subscription Support</strong>
+          <p>Questions about 3-day, 6-day, or monthly plans, 8:00 PM skip cutoffs, or hostel gate pickup points.</p>
+        </div>
+        <div class="cm-contact-channel">
+          <strong>Partner Kitchen Onboarding</strong>
+          <p>Interested in preparing consolidated batch meals? Approved kitchens are managed via Swiggy MCP menu sync.</p>
+        </div>
+        <div class="cm-contact-channel">
+          <strong>Campus Rider Dispatch</strong>
+          <p>Join our sequenced hostel-gate delivery loops with QR-verified handovers.</p>
+        </div>
+      </section>
+
+      <section class="cm-auth-card" style="max-width:none" aria-label="Inquiry form">
+        <h2 style="margin:0 0 6px;font-size:20px">Send an Inquiry</h2>
+        <p style="color:var(--cm-muted);margin:0 0 16px;font-size:13.5px">Fields marked required are validated before submission.</p>
+
+        <div id="contactStatus" role="status" aria-live="polite" hidden></div>
+
+        <form id="contactForm" novalidate>
+          <label class="cm-field" for="cName">
+            <span>Full Name *</span>
+            <input id="cName" class="cm-input" required minlength="2" placeholder="Your full name" />
+          </label>
+          <label class="cm-field" for="cEmail">
+            <span>Email Address *</span>
+            <input id="cEmail" class="cm-input" type="email" required placeholder="you@campus.edu" />
+          </label>
+          <label class="cm-field" for="cRole">
+            <span>Inquiry Type</span>
+            <select id="cRole" class="cm-select">
+              <option value="student">Student Support / Subscription</option>
+              <option value="restaurant">Restaurant Kitchen Partnership</option>
+              <option value="rider">Campus Rider Onboarding</option>
+              <option value="university">University Administration</option>
+            </select>
+          </label>
+          <label class="cm-field" for="cMsg">
+            <span>Message *</span>
+            <textarea id="cMsg" class="cm-textarea" rows="4" required minlength="5" placeholder="Tell us how we can help..."></textarea>
+          </label>
+          <button type="submit" id="contactSubmitBtn" class="cm-btn cm-btn-primary" style="width:100%;padding:12px">Send Message</button>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <script type="module">
+    const form = document.getElementById('contactForm');
+    const statusBox = document.getElementById('contactStatus');
+    const submitBtn = document.getElementById('contactSubmitBtn');
+
+    function showStatus(msg, isError) {
+      if (!statusBox) return;
+      statusBox.hidden = false;
+      statusBox.setAttribute('role', isError ? 'alert' : 'status');
+      statusBox.className = isError ? 'cm-alert-error' : 'cm-alert-ok';
+      statusBox.textContent = msg;
+    }
+
+    form?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (statusBox) statusBox.hidden = true;
+
+      const name = String(document.getElementById('cName')?.value || '').trim();
+      const email = String(document.getElementById('cEmail')?.value || '').trim();
+      const role = String(document.getElementById('cRole')?.value || 'student');
+      const message = String(document.getElementById('cMsg')?.value || '').trim();
+
+      if (name.length < 2) {
+        showStatus('Please enter your full name (at least 2 characters).', true);
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        showStatus('Please enter a valid email address.', true);
+        return;
+      }
+      if (message.length < 5) {
+        showStatus('Please enter a message (at least 5 characters).', true);
+        return;
+      }
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Sending…';
+      }
+
+      try {
+        const res = await fetch('/api/public/contact', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, email, role, message }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showStatus(data.error || 'Failed to submit inquiry.', true);
+          return;
+        }
+        showStatus(`Inquiry ${data.inquiry?.id || ''} received by Campus Operations.`, false);
+        form.reset();
+      } catch {
+        showStatus('Network error: unable to reach Campus Operations right now.', true);
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Send Message';
+        }
+      }
+    });
+  </script>
+</body>
+</html>

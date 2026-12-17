@@ -1,4 +1,23 @@
 node_modules/
 dist-client/
 dist-server/
-node_modules/
+.data/
+.env
+.env.local
+# Local-only project documentation
+/local-docs/
+
+# Local audit and development reports
+/DATABASE_MIGRATION_PLAN.md
+/FINAL_PRE_PUSH_AUDIT.md
+/MCP_INTEGRATION_AUDIT.md
+/MCP_TEST_RESULTS.md
+/MCP_TOOL_MAPPING.md
+/NEON_SETUP.md
+/PHASE_*_*.md
+
+# Generated public build output
+/public/
+
+# External reference examples - not part of the application
+/vgpu-examples/

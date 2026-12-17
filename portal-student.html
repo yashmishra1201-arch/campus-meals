@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Student Portal — Campus Meals</title>
+  <link rel="stylesheet" href="/portal.css" />
+  <script type="module" src="/dist-client/portal-student.js"></script>
+</head>
+<body class="cm-portal-body">
+  <div class="cm-portal-shell">
+    <aside class="cm-portal-sidebar" id="portalSidebar">
+      <a class="cm-brand" href="/"><span class="cm-brand-mark">CM</span><span>Campus Meals</span></a>
+      <nav class="cm-portal-nav">
+        <button class="active" data-st-tab="dashboard">Dashboard</button>
+        <button data-st-tab="menu">Meal Discovery</button>
+        <button data-st-tab="subscriptions">Subscriptions</button>
+        <button data-st-tab="qr">Pickup QR Pass</button>
+        <button data-st-tab="history">Meal History</button>
+      </nav>
+      <button class="cm-btn cm-btn-ghost cm-btn-sm" id="stLogoutBtn">Sign Out</button>
+    </aside>
+
+    <div class="cm-portal-main">
+      <header class="cm-portal-topbar">
+        <strong id="stTopTitle">Student Dashboard</strong>
+        <div style="display:flex;align-items:center;gap:10px">
+          <span class="cm-pill cm-pill-orange" id="stUserBadge">Student</span>
+        </div>
+      </header>
+      <main class="cm-portal-content" id="stCanvas">
+        <div class="cm-card"><p>Loading Student Portal…</p></div>
+      </main>
+    </div>
+  </div>
+  <div class="cm-toast" id="stToast"></div>
+</body>
+</html>

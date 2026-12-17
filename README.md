@@ -62,3 +62,8 @@ At ₹129 incl. 5% GST, with food ₹46, packaging ₹9, wastage reserve ₹4, c
 - No Swiggy/Zomato/Money APIs or third-party wallets are assumed; payment design is an independent Indian hosted-gateway + closed-loop meal-credit model.
 - Figures are planning estimates for a Tier-2 Indian campus and should be re-quoted with local vendors before any capital commitment.
 - Print any section with **Ctrl+P** for a clean proposal handout.
+
+
+## Neon PostgreSQL Migration (Phase 6A & 6A.2)
+
+See [NEON_SETUP.md](NEON_SETUP.md), [DATABASE_MIGRATION_PLAN.md](DATABASE_MIGRATION_PLAN.md), and [PHASE_6A_2_TEST_RESULTS.md](PHASE_6A_2_TEST_RESULTS.md) for the 22-table Drizzle schema, 9-repository backend architecture (`src/db/repos/`), configuring `DATABASE_URL` / `DIRECT_DATABASE_URL`, running `npm run db:migrate`, and importing `.data/` JSON via `npm run db:migrate-json`.

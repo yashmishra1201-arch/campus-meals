@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Restaurant Kitchen Portal — Campus Meals</title>
+  <link rel="stylesheet" href="/portal.css" />
+  <script type="module" src="/dist-client/portal-restaurant.js"></script>
+</head>
+<body class="cm-portal-body">
+  <div class="cm-portal-shell">
+    <aside class="cm-portal-sidebar">
+      <a class="cm-brand" href="/"><span class="cm-brand-mark">CM</span><span>Campus Meals</span></a>
+      <nav class="cm-portal-nav">
+        <button class="active" data-ks-tab="prep">Kitchen Prep &amp; Packing</button>
+        <button data-ks-tab="dispatch">Dispatch &amp; Handover</button>
+        <button data-ks-tab="history">Order History</button>
+      </nav>
+      <button class="cm-btn cm-btn-ghost cm-btn-sm" id="ksLogoutBtn">Sign Out</button>
+    </aside>
+
+    <div class="cm-portal-main">
+      <header class="cm-portal-topbar">
+        <strong>Restaurant Kitchen Dashboard</strong>
+        <span class="cm-pill cm-pill-orange" id="ksUserBadge">Kitchen</span>
+      </header>
+      <main class="cm-portal-content" id="ksCanvas">
+        <div class="cm-card"><p>Loading Kitchen Portal…</p></div>
+      </main>
+    </div>
+  </div>
+  <div class="cm-toast" id="ksToast"></div>
+</body>
+</html>
