@@ -2020,10 +2020,6 @@ async function handleHttp(req: http.IncomingMessage, res: http.ServerResponse): 
     serveStatic('/portal-admin.html', res);
     return;
   }
-  if (url.pathname === '/about' || url.pathname === '/about/') {
-    serveStatic('/about.html', res);
-    return;
-  }
   if (url.pathname === '/contact' || url.pathname === '/contact/') {
     serveStatic('/contact.html', res);
     return;
