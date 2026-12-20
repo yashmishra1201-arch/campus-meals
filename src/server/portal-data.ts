@@ -154,7 +154,18 @@ function ensureDir(): void {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 }
 
-export function getIstClock(now: Date = new Date()): { dateStr: string; timeStr: string } {
+function resolveBusinessNow(explicitNow?: Date): Date {
+  if (explicitNow) return explicitNow;
+  // Strictly disabled in production so a test clock can never bypass real cutoff rules.
+  if (process.env.NODE_ENV !== 'production' && process.env.TEST_NOW_ISO) {
+    const parsed = new Date(process.env.TEST_NOW_ISO);
+    if (!Number.isNaN(parsed.getTime())) return parsed;
+  }
+  return new Date();
+}
+
+export function getIstClock(now?: Date): { dateStr: string; timeStr: string } {
+  const effectiveNow = resolveBusinessNow(now);
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Kolkata',
     year: 'numeric',
@@ -163,7 +174,7 @@ export function getIstClock(now: Date = new Date()): { dateStr: string; timeStr:
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
-  }).formatToParts(now);
+  }).formatToParts(effectiveNow);
   const get = (t: string) => parts.find((p) => p.type === t)?.value || '00';
   return {
     dateStr: `${get('year')}-${get('month')}-${get('day')}`,
@@ -181,7 +192,7 @@ export function addDaysToDateStr(baseDateStr: string, days: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
-export function isPastCutoffForDate(mealDate: string, cutoffTime = '20:00', now: Date = new Date()): boolean {
+export function isPastCutoffForDate(mealDate: string, cutoffTime = '20:00', now?: Date): boolean {
   const ist = getIstClock(now);
   if (mealDate < ist.dateStr) return true;
   if (mealDate > ist.dateStr) return false;
