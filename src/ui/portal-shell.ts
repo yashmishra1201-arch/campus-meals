@@ -6,18 +6,22 @@ export interface PortalShellOptions {
   navButtonSelector: string;
   onSelectTab?: (tab: string) => void;
   tabAttribute: string;
+  portalLabel?: string;
 }
 
 export interface PortalShellHandle {
   setActiveTab: (tab: string) => void;
   closeDrawer: () => void;
+  setBreadcrumb: (sectionTitle: string) => void;
+  setUserProfile: (name: string, roleLabel: string) => void;
 }
 
 /**
- * Wires responsive mobile drawer navigation, backdrop scrim, Escape-to-close,
- * background scroll lock, focus restoration, and aria-current="page" across portals.
+ * Wires responsive mobile drawer navigation, desktop sidebar collapse,
+ * breadcrumbs, user profile footer, and aria-current="page" across portals.
  */
 export function initPortalShell(options: PortalShellOptions): PortalShellHandle {
+  const shell = document.querySelector<HTMLElement>('.cm-portal-shell');
   const sidebar = document.querySelector<HTMLElement>(options.sidebarSelector || '.cm-portal-sidebar');
   const topbar = document.querySelector<HTMLElement>(options.topbarSelector || '.cm-portal-topbar');
   const navButtons = Array.from(document.querySelectorAll<HTMLButtonElement>(options.navButtonSelector));
@@ -26,6 +30,16 @@ export function initPortalShell(options: PortalShellOptions): PortalShellHandle 
     sidebar.id = 'portalSidebar';
   }
 
+  // Desktop sidebar collapse button
+  const collapseBtn = document.getElementById('portalCollapseBtn') as HTMLButtonElement | null;
+  collapseBtn?.addEventListener('click', () => {
+    if (!shell) return;
+    const collapsed = shell.classList.toggle('cm-sidebar-collapsed');
+    collapseBtn.setAttribute('aria-pressed', collapsed ? 'true' : 'false');
+    collapseBtn.title = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+  });
+
+  // Mobile menu button
   let toggleBtn = document.getElementById('portalMenuToggle') as HTMLButtonElement | null;
   if (topbar && sidebar && !toggleBtn) {
     toggleBtn = document.createElement('button');
@@ -38,15 +52,20 @@ export function initPortalShell(options: PortalShellOptions): PortalShellHandle 
     toggleBtn.innerHTML =
       '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Menu</span>';
 
-    const leftWrap = document.createElement('div');
-    leftWrap.className = 'cm-topbar-left';
-    const firstTitle = topbar.firstElementChild;
-    if (firstTitle) {
-      topbar.insertBefore(leftWrap, firstTitle);
-      leftWrap.appendChild(toggleBtn);
-      leftWrap.appendChild(firstTitle);
+    const leftWrap = topbar.querySelector<HTMLElement>('.cm-topbar-left');
+    if (leftWrap) {
+      leftWrap.prepend(toggleBtn);
     } else {
-      topbar.prepend(toggleBtn);
+      const wrap = document.createElement('div');
+      wrap.className = 'cm-topbar-left';
+      const firstTitle = topbar.firstElementChild;
+      if (firstTitle) {
+        topbar.insertBefore(wrap, firstTitle);
+        wrap.appendChild(toggleBtn);
+        wrap.appendChild(firstTitle);
+      } else {
+        topbar.prepend(toggleBtn);
+      }
     }
   }
 
@@ -107,16 +126,47 @@ export function initPortalShell(options: PortalShellOptions): PortalShellHandle 
     }
   });
 
+  const setBreadcrumb = (sectionTitle: string) => {
+    const crumbEl = document.getElementById('portalBreadcrumb');
+    const titleEl = document.getElementById('portalPageHeading');
+    if (crumbEl) {
+      crumbEl.textContent = `${options.portalLabel || 'Portal'} / ${sectionTitle}`;
+    }
+    if (titleEl) {
+      titleEl.textContent = sectionTitle;
+    }
+  };
+
+  const setUserProfile = (name: string, roleLabel: string) => {
+    const avatarEl = document.getElementById('sidebarAvatar');
+    const nameEl = document.getElementById('sidebarUserName');
+    const roleEl = document.getElementById('sidebarUserRole');
+    const topNameEl = document.getElementById('topbarUserName');
+    const initials = name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((p) => p[0]?.toUpperCase() || '')
+      .join('') || 'CM';
+    if (avatarEl) avatarEl.textContent = initials;
+    if (nameEl) nameEl.textContent = name;
+    if (roleEl) roleEl.textContent = roleLabel;
+    if (topNameEl) topNameEl.textContent = name;
+  };
+
   const setActiveTab = (tab: string) => {
+    let activeLabel = '';
     navButtons.forEach((btn) => {
       const active = btn.getAttribute(options.tabAttribute) === tab;
       btn.classList.toggle('active', active);
       if (active) {
         btn.setAttribute('aria-current', 'page');
+        activeLabel = btn.querySelector('.cm-nav-label')?.textContent?.trim() || btn.textContent?.trim() || tab;
       } else {
         btn.removeAttribute('aria-current');
       }
     });
+    if (activeLabel) setBreadcrumb(activeLabel);
   };
 
   navButtons.forEach((btn) => {
@@ -129,12 +179,13 @@ export function initPortalShell(options: PortalShellOptions): PortalShellHandle 
     });
   });
 
-  // Initialize aria-current on the initially active tab
   const initialActive = navButtons.find((b) => b.classList.contains('active'))?.getAttribute(options.tabAttribute);
   if (initialActive) setActiveTab(initialActive);
 
   return {
     setActiveTab,
     closeDrawer: () => closeDrawer(false),
+    setBreadcrumb,
+    setUserProfile,
   };
 }

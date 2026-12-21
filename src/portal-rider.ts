@@ -9,6 +9,8 @@ import {
   withButtonLoading,
 } from './ui/view-states.js';
 
+type RdTab = 'dashboard' | 'route' | 'scanner' | 'completed' | 'profile';
+
 interface RiderOrder {
   orderId: string;
   studentName: string;
@@ -45,9 +47,9 @@ interface RiderDashboardData {
   completedDeliveries: RiderOrder[];
 }
 
-type QrOutcome = 'none' | 'success' | 'already_redeemed' | 'error';
+type QrOutcome = 'none' | 'success' | 'already_redeemed' | 'wrong_stop' | 'wrong_date' | 'error';
 
-let tab: 'route' | 'completed' = 'route';
+let tab: RdTab = 'dashboard';
 let data: RiderDashboardData | null = null;
 let selectedStopId = '';
 let qrResultMsg = '';
@@ -62,9 +64,10 @@ function toast(msg: string, type: 'success' | 'error' | 'info' = 'success'): voi
 const shell = initPortalShell({
   navButtonSelector: '[data-rd-tab]',
   tabAttribute: 'data-rd-tab',
+  portalLabel: 'Rider Portal',
   onSelectTab: (next) => {
-    tab = next as 'route' | 'completed';
-    if (tab !== 'route') stopCamera();
+    tab = next as RdTab;
+    if (tab !== 'scanner') stopCamera();
     render();
   },
 });
@@ -117,6 +120,7 @@ async function loadDashboard(): Promise<void> {
       availBtn.textContent = data.availability === 'online' ? 'Online' : 'Offline';
       availBtn.className = `cm-btn cm-btn-sm ${data.availability === 'online' ? 'cm-btn-primary' : 'cm-btn-outline'}`;
     }
+    shell.setUserProfile(data.profile.name, `${data.profile.zone || 'Campus Loop'} · ${data.availability}`);
     render();
   } catch (err) {
     const msg = (err as Error).message || 'Failed to load Rider Portal.';
@@ -138,24 +142,24 @@ function formatBatchStep(batch: RiderBatch): string {
     ${steps
       .map((s) => {
         const sIdx = order.indexOf(s.key);
-        const cls = sIdx < currentIdx ? 'done' : sIdx === currentIdx ? 'current' : '';
-        return `<div class="cm-batch-step ${cls}">${s.label}</div>`;
+        const done = currentIdx >= sIdx;
+        return `<span class="cm-batch-step ${done ? 'done' : ''}">${escHtml(s.label)}</span>`;
       })
       .join('')}
   </div>`;
 }
 
-function renderBatchAction(b: RiderBatch): string {
-  if (b.status === 'assigned') {
-    return `<button type="button" class="cm-btn cm-btn-primary cm-btn-sm" data-rd-batch-status="${escHtml(b.batchId)}:picked_up">Confirm Restaurant Pickup</button>`;
+function renderBatchActionButton(batch: RiderBatch): string {
+  if (batch.status === 'assigned') {
+    return `<button type="button" class="cm-btn cm-btn-primary cm-btn-sm" data-rd-batch-status="${escHtml(batch.batchId)}:picked_up">Confirm Kitchen Pickup</button>`;
   }
-  if (b.status === 'picked_up') {
-    return `<button type="button" class="cm-btn cm-btn-primary cm-btn-sm" data-rd-batch-status="${escHtml(b.batchId)}:in_transit">Start Delivery Loop</button>`;
+  if (batch.status === 'picked_up') {
+    return `<button type="button" class="cm-btn cm-btn-primary cm-btn-sm" data-rd-batch-status="${escHtml(batch.batchId)}:in_transit">Start Hostel Route</button>`;
   }
-  if (b.status === 'in_transit') {
-    return `<button type="button" class="cm-btn cm-btn-outline cm-btn-sm" data-rd-batch-status="${escHtml(b.batchId)}:completed">Mark Batch Completed</button>`;
+  if (batch.status === 'in_transit') {
+    return `<button type="button" class="cm-btn cm-btn-outline cm-btn-sm" data-rd-batch-status="${escHtml(batch.batchId)}:completed">Mark Batch Completed</button>`;
   }
-  return `<span class="cm-pill cm-pill-green">Handover Complete</span>`;
+  return `<span class="cm-pill cm-pill-green">Batch Complete</span>`;
 }
 
 let lastAnimatedTab = '';
@@ -172,170 +176,264 @@ function render(): void {
     });
   }
 
-  if (tab === 'completed') {
-    canvas.innerHTML = `<div class="cm-card">
-      <div class="cm-visual-row" style="margin-bottom:12px">
-        <h3 style="margin:0">Completed Handovers (${data.completedDeliveries.length})</h3>
-        <button type="button" class="cm-btn cm-btn-outline cm-btn-sm" id="rdRefreshBtn">Refresh</button>
+  const d = data;
+  const batches = d.batches || [];
+  const pendingPickups = batches.filter((b) => b.status === 'assigned' || b.status === 'pending_assignment').length;
+
+  if (tab === 'dashboard') {
+    canvas.innerHTML = `
+      <div class="cm-page-head">
+        <div>
+          <span class="cm-eyebrow">Campus Delivery Shift · ${escHtml(d.profile.zone || 'North Loop')}</span>
+          <h1>Welcome, ${escHtml(d.profile.name)}</h1>
+          <p>Pickup Kitchen: <strong>${escHtml(d.restaurantPickup)}</strong> · Status: <strong>${escHtml(d.availability.toUpperCase())}</strong></p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="cm-btn cm-btn-primary cm-btn-sm" data-rd-tab="scanner">Open QR Scanner</button>
+          <button type="button" class="cm-btn cm-btn-outline cm-btn-sm" data-rd-tab="route">View Route &amp; Batches</button>
+        </div>
       </div>
-      ${
-        data.completedDeliveries.length === 0
-          ? renderEmptyState('No completed handovers yet', 'Verified QR handovers for tonight will appear here.')
-          : `<div class="cm-table-wrap">
-              <table class="cm-table">
-                <thead><tr><th>Order</th><th>Student</th><th>Dish</th><th>Pickup Point</th><th>Verified At</th></tr></thead>
-                <tbody>
-                  ${data.completedDeliveries
+
+      <div class="cm-kpi-grid">
+        <div class="cm-kpi-card">
+          <span class="cm-kpi-label">Pending Pickups</span>
+          <div class="cm-kpi-value">${pendingPickups}</div>
+          <span class="cm-kpi-sub">Batches awaiting kitchen pickup</span>
+        </div>
+        <div class="cm-kpi-card">
+          <span class="cm-kpi-label">Pending Handovers</span>
+          <div class="cm-kpi-value">${d.pendingDeliveries.length}</div>
+          <span class="cm-kpi-sub">Awaiting QR verification</span>
+        </div>
+        <div class="cm-kpi-card">
+          <span class="cm-kpi-label">Completed Today</span>
+          <div class="cm-kpi-value">${d.completedDeliveries.length}</div>
+          <span class="cm-kpi-sub">QR-verified handovers</span>
+        </div>
+        <div class="cm-kpi-card">
+          <span class="cm-kpi-label">Total Assigned Meals</span>
+          <div class="cm-kpi-value">${d.assignedMealCount}</div>
+          <span class="cm-kpi-sub">${batches.length} active batch(es)</span>
+        </div>
+      </div>
+
+      <div class="cm-grid-2">
+        <section class="cm-card">
+          <h3 style="margin:0 0 10px">Assigned Campus Loop</h3>
+          <p style="margin:0 0 12px;font-size:13.5px;color:var(--cm-muted)">Collect sealed batches from <strong>${escHtml(d.restaurantPickup)}</strong> and deliver in sequence:</p>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            ${d.pickupPoints
+              .map(
+                (pp, idx) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid var(--cm-border);border-radius:10px">
+                  <div><strong>${idx + 1}. ${escHtml(pp.name)}</strong><div style="font-size:12px;color:var(--cm-muted)">${escHtml(pp.zone)}</div></div>
+                  <span class="cm-pill cm-pill-blue">${escHtml(pp.batchCode)}</span>
+                </div>`
+              )
+              .join('')}
+          </div>
+        </section>
+
+        <section class="cm-card">
+          <div class="cm-visual-row" style="margin-bottom:10px">
+            <h3 style="margin:0">Next Pending Handovers</h3>
+            <button type="button" class="cm-btn cm-btn-ghost cm-btn-sm" data-rd-tab="scanner">Scan QR</button>
+          </div>
+          ${
+            d.pendingDeliveries.length === 0
+              ? renderEmptyState('All handovers complete', 'No pending student handovers right now.')
+              : `<div style="display:flex;flex-direction:column;gap:8px">
+                  ${d.pendingDeliveries
+                    .slice(0, 5)
                     .map(
-                      (o) => `<tr>
-                        <td><code>${escHtml(o.orderId)}</code></td>
-                        <td>${escHtml(o.studentName)}</td>
-                        <td>${escHtml(o.dishName)}</td>
-                        <td>${escHtml(o.pickupPointName)}</td>
-                        <td>${o.qrVerifiedAt ? new Date(o.qrVerifiedAt).toLocaleTimeString() : '—'}</td>
-                      </tr>`
+                      (o) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid var(--cm-border);border-radius:10px">
+                        <div><strong>${escHtml(o.studentName)}</strong><div style="font-size:12px;color:var(--cm-muted)">${escHtml(o.dishName)} · ${escHtml(o.pickupPointName)}</div></div>
+                        <code>${escHtml(o.orderId)}</code>
+                      </div>`
                     )
                     .join('')}
-                </tbody>
-              </table>
-            </div>`
-      }
-    </div>`;
+                </div>`
+          }
+        </section>
+      </div>`;
     return;
   }
 
-  const batches = data.batches || [];
-  const qrBannerClass =
-    qrOutcome === 'success'
-      ? 'cm-qr-result cm-qr-result-ok'
-      : qrOutcome === 'already_redeemed'
-        ? 'cm-qr-result cm-qr-result-warn'
-        : 'cm-qr-result cm-qr-result-err';
-
-  canvas.innerHTML = `
-    <section class="cm-rider-hero" aria-label="Rider route summary">
-      <div>
-        <span class="cm-eyebrow">Active Shift · ${escHtml(data.profile.zone || 'North Loop')}</span>
-        <h2 style="margin:2px 0 4px;font-size:20px">Pickup: ${escHtml(data.restaurantPickup || 'Partner Kitchen')}</h2>
-        <p style="margin:0;color:var(--cm-muted);font-size:13.5px">
-          ${data.assignedMealCount} assigned meals · ${data.pendingDeliveries.length} pending · ${data.completedDeliveries.length} delivered
-        </p>
-      </div>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <span class="cm-pill ${data.availability === 'online' ? 'cm-pill-green' : 'cm-pill-amber'}">
-          ${data.availability === 'online' ? 'Receiving Batches' : 'Shift Paused'}
-        </span>
-        <button type="button" class="cm-btn cm-btn-outline cm-btn-sm" id="rdRefreshBtn">Refresh Route</button>
-      </div>
-    </section>
-
-    <div class="cm-grid-3">
-      <div class="cm-card">
-        <span class="cm-eyebrow">Pending Pickups</span>
-        <h3>${batches.filter((b) => b.status === 'assigned').length}</h3>
-        <p>Batches awaiting kitchen pickup</p>
-      </div>
-      <div class="cm-card">
-        <span class="cm-eyebrow">Pending Handovers</span>
-        <h3>${data.pendingDeliveries.length}</h3>
-        <p>Students waiting at ${data.pickupPoints.length} stops</p>
-      </div>
-      <div class="cm-card">
-        <span class="cm-eyebrow">Completed Today</span>
-        <h3>${data.completedDeliveries.length}</h3>
-        <p>QR-verified deliveries</p>
-      </div>
-    </div>
-
-    <section class="cm-card" aria-label="Assigned delivery batches">
-      <div class="cm-visual-row" style="margin-bottom:12px">
-        <h3 style="margin:0">Assigned Delivery Batches (${batches.length})</h3>
-      </div>
-      ${
-        batches.length === 0
-          ? renderEmptyState('No batches assigned yet', 'Campus Operations will assign consolidated batches after the 8:00 PM cutoff lock.')
-          : `<div class="cm-grid-2">
-              ${batches
-                .map(
-                  (b) => `<article class="cm-batch-card">
-                    <div class="cm-visual-row">
-                      <div>
-                        <strong style="font-size:15px">${escHtml(b.pickupPointName)}</strong>
-                        <div style="font-size:12px;color:var(--cm-muted)">${escHtml(b.restaurantPickup)} → ${escHtml(b.pickupPointId)}</div>
-                      </div>
-                      <span class="cm-pill ${b.status === 'completed' ? 'cm-pill-green' : 'cm-pill-orange'}">${escHtml(b.status.replace(/_/g, ' '))}</span>
-                    </div>
-                    ${formatBatchStep(b)}
-                    <div class="cm-batch-meta">
-                      <span><code>${escHtml(b.batchId)}</code></span>
-                      <span><strong>${b.orderIds.length}</strong> meal(s)</span>
-                      <span>Date: ${escHtml(b.mealDate)}</span>
-                      ${b.pickedUpAt ? `<span>Picked: ${new Date(b.pickedUpAt).toLocaleTimeString()}</span>` : ''}
-                    </div>
-                    <div style="display:flex;gap:8px;flex-wrap:wrap">
-                      ${renderBatchAction(b)}
-                    </div>
-                  </article>`
-                )
-                .join('')}
-            </div>`
-      }
-    </section>
-
-    <section class="cm-card cm-qr-panel" aria-label="QR handover scanner">
-      <h3 style="margin:0 0 6px">Backend-Validated QR Handover</h3>
-      <p style="margin:0 0 14px;color:var(--cm-muted);font-size:13.5px">
-        Select your current hostel stop and scan or enter the student's QR token. Invalid, already-redeemed, cancelled, wrong-date, or wrong-stop passes are rejected atomically.
-      </p>
-      ${qrResultMsg ? `<div class="${qrBannerClass}" role="alert">${escHtml(qrResultMsg)}</div>` : ''}
-      <div class="cm-qr-controls">
-        <label class="cm-field" for="rdStopSelect" style="margin:0">
-          <span>Current Pickup Stop</span>
-          <select id="rdStopSelect" class="cm-select">
-            ${data.pickupPoints
-              .map((pp) => `<option value="${escHtml(pp.id)}" ${selectedStopId === pp.id ? 'selected' : ''}>${escHtml(pp.name)} (${escHtml(pp.batchCode)})</option>`)
-              .join('')}
-          </select>
-        </label>
-        <label class="cm-field" for="rdQrInput" style="margin:0">
-          <span>Student QR Token</span>
-          <input id="rdQrInput" class="cm-input" placeholder="CMK-YYYYMMDD-ORD-..." autocomplete="off" />
-        </label>
-        <div class="cm-qr-btns">
-          <button type="button" class="cm-btn cm-btn-primary" id="rdVerifyBtn">Verify &amp; Handover</button>
-          <button type="button" class="cm-btn cm-btn-outline" id="rdCameraBtn">Camera Scan</button>
-          <button type="button" class="cm-btn cm-btn-danger" id="rdStopCameraBtn" hidden>Stop Camera</button>
+  if (tab === 'route') {
+    canvas.innerHTML = `
+      <div class="cm-page-head">
+        <div>
+          <h1>Active Shift, Route &amp; Batches</h1>
+          <p>Pickup Kitchen: <strong>${escHtml(d.restaurantPickup)}</strong> · Loop: <strong>${escHtml(d.profile.zone || 'North Loop')}</strong></p>
         </div>
       </div>
-      <video id="rdCameraVideo" style="display:none;width:100%;max-width:340px;margin-top:12px;border-radius:12px;border:1px solid var(--cm-border)" playsinline muted></video>
-    </section>
 
-    <section class="cm-card" aria-label="Pending batch deliveries">
-      <h3 style="margin:0 0 12px">Pending Student Handovers (${data.pendingDeliveries.length})</h3>
-      ${
-        data.pendingDeliveries.length === 0
-          ? renderEmptyState('All assigned meals delivered', 'Great job! No pending student handovers remain on your route.')
-          : `<div class="cm-table-wrap">
-              <table class="cm-table">
-                <thead><tr><th>Order</th><th>Student</th><th>Dish</th><th>Pickup Stop</th><th>Slot</th><th>Status</th></tr></thead>
-                <tbody>
-                  ${data.pendingDeliveries
-                    .map(
-                      (o) => `<tr>
-                        <td><code>${escHtml(o.orderId)}</code></td>
-                        <td>${escHtml(o.studentName)}</td>
-                        <td>${escHtml(o.dishName)}</td>
-                        <td><strong>${escHtml(o.pickupPointName)}</strong></td>
-                        <td>${escHtml(o.slotLabel)}</td>
-                        <td><span class="cm-pill cm-pill-orange">${escHtml(o.status.replace(/_/g, ' '))}</span></td>
-                      </tr>`
-                    )
-                    .join('')}
-                </tbody>
-              </table>
-            </div>`
-      }
-    </section>`;
+      <section class="cm-card">
+        <h3 style="margin:0 0 12px">Assigned Delivery Batches</h3>
+        ${
+          batches.length === 0
+            ? renderEmptyState('No assigned batches yet', 'Operations Admin will assign hostel-gate batches after the 8 PM demand lock.')
+            : `<div class="cm-grid-2">
+                ${batches
+                  .map(
+                    (b) => `<article class="cm-card" style="box-shadow:none">
+                      <div class="cm-visual-row">
+                        <strong>Batch ${escHtml(b.batchId)}</strong>
+                        <span class="cm-pill cm-pill-blue">${b.orderIds.length} meals</span>
+                      </div>
+                      <p style="margin:6px 0 4px;font-size:13px"><strong>Pickup:</strong> ${escHtml(b.restaurantPickup)}</p>
+                      <p style="margin:0 0 10px;font-size:13px"><strong>Destination:</strong> ${escHtml(b.pickupPointName)} · ${escHtml(b.mealDate)}</p>
+                      ${formatBatchStep(b)}
+                      <div style="margin-top:12px">${renderBatchActionButton(b)}</div>
+                    </article>`
+                  )
+                  .join('')}
+              </div>`
+        }
+      </section>
+
+      <section class="cm-card">
+        <h3 style="margin:0 0 12px">Pending Meal Handovers (${d.pendingDeliveries.length})</h3>
+        ${
+          d.pendingDeliveries.length === 0
+            ? renderEmptyState('No pending handovers', 'All assigned student meals have been delivered.')
+            : `<div class="cm-table-wrap">
+                <table class="cm-table">
+                  <thead><tr><th>Order</th><th>Student</th><th>Dish</th><th>Pickup Stop</th><th>Slot</th><th>Status</th></tr></thead>
+                  <tbody>
+                    ${d.pendingDeliveries
+                      .map(
+                        (o) => `<tr>
+                          <td><code>${escHtml(o.orderId)}</code></td>
+                          <td><strong>${escHtml(o.studentName)}</strong></td>
+                          <td>${escHtml(o.dishName)}</td>
+                          <td>${escHtml(o.pickupPointName)}</td>
+                          <td>${escHtml(o.slotLabel)}</td>
+                          <td><span class="cm-pill cm-pill-orange">${escHtml(o.status.replace(/_/g, ' '))}</span></td>
+                        </tr>`
+                      )
+                      .join('')}
+                  </tbody>
+                </table>
+              </div>`
+        }
+      </section>`;
+    return;
+  }
+
+  if (tab === 'scanner') {
+    const outcomeBanner =
+      qrOutcome === 'success'
+        ? `<div class="cm-alert-success" role="status">${escHtml(qrResultMsg)}</div>`
+        : qrOutcome === 'already_redeemed'
+          ? `<div class="cm-alert-error" role="alert"><strong>Already Redeemed:</strong> ${escHtml(qrResultMsg)}</div>`
+          : qrOutcome === 'wrong_stop'
+            ? `<div class="cm-alert-error" role="alert"><strong>Wrong Pickup Stop:</strong> ${escHtml(qrResultMsg)}</div>`
+            : qrOutcome === 'wrong_date'
+              ? `<div class="cm-alert-error" role="alert"><strong>Wrong Meal Date:</strong> ${escHtml(qrResultMsg)}</div>`
+              : qrOutcome === 'error'
+                ? `<div class="cm-alert-error" role="alert"><strong>Invalid QR:</strong> ${escHtml(qrResultMsg)}</div>`
+                : '';
+
+    canvas.innerHTML = `
+      <div class="cm-page-head">
+        <div>
+          <h1>QR Meal Pass Scanner &amp; Handover</h1>
+          <p>Validate student QR meal passes at the selected hostel gate. Duplicate scans are rejected by backend validation.</p>
+        </div>
+      </div>
+
+      <section class="cm-card">
+        <div class="cm-grid-2">
+          <div>
+            <label class="cm-field" for="rdStopSelect">
+              <span>Current Hostel Pickup Stop</span>
+              <select id="rdStopSelect" class="cm-select">
+                ${d.pickupPoints.map((pp) => `<option value="${escHtml(pp.id)}" ${pp.id === selectedStopId ? 'selected' : ''}>${escHtml(pp.name)} (${escHtml(pp.batchCode)})</option>`).join('')}
+              </select>
+            </label>
+
+            <label class="cm-field" for="rdQrInput">
+              <span>Student QR Token (Scan or Enter Manually)</span>
+              <input id="rdQrInput" class="cm-input" placeholder="CMK-20261221-ORD-1001-..." autocomplete="off" />
+            </label>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+              <button type="button" id="rdVerifyBtn" class="cm-btn cm-btn-primary">Verify &amp; Record Handover</button>
+              <button type="button" id="rdCameraBtn" class="cm-btn cm-btn-outline">Open Camera Scanner</button>
+              <button type="button" id="rdStopCameraBtn" class="cm-btn cm-btn-ghost" hidden>Stop Camera</button>
+            </div>
+          </div>
+
+          <div>
+            <video id="rdCameraVideo" playsinline muted style="width:100%;max-height:220px;border-radius:14px;background:#171717;display:none;margin-bottom:10px"></video>
+            ${outcomeBanner || renderEmptyState('Ready to scan', 'Select your current hostel stop and scan or paste a student QR meal pass token.')}
+          </div>
+        </div>
+      </section>`;
+    return;
+  }
+
+  if (tab === 'completed') {
+    canvas.innerHTML = `
+      <div class="cm-page-head">
+        <div>
+          <h1>Delivery History</h1>
+          <p>Completed QR-verified student meal handovers.</p>
+        </div>
+      </div>
+
+      <section class="cm-card">
+        ${
+          d.completedDeliveries.length === 0
+            ? renderEmptyState('No completed handovers yet', 'Verified student meal handovers will appear here.')
+            : `<div class="cm-table-wrap">
+                <table class="cm-table">
+                  <thead><tr><th>Order ID</th><th>Student</th><th>Dish</th><th>Pickup Stop</th><th>Verified At</th><th>Status</th></tr></thead>
+                  <tbody>
+                    ${d.completedDeliveries
+                      .map(
+                        (o) => `<tr>
+                          <td><code>${escHtml(o.orderId)}</code></td>
+                          <td><strong>${escHtml(o.studentName)}</strong></td>
+                          <td>${escHtml(o.dishName)}</td>
+                          <td>${escHtml(o.pickupPointName)}</td>
+                          <td>${escHtml(o.qrVerifiedAt ? new Date(o.qrVerifiedAt).toLocaleString() : 'Verified')}</td>
+                          <td><span class="cm-pill cm-pill-green">Verified Handover</span></td>
+                        </tr>`
+                      )
+                      .join('')}
+                  </tbody>
+                </table>
+              </div>`
+        }
+      </section>`;
+    return;
+  }
+
+  // Profile
+  canvas.innerHTML = `
+    <div class="cm-page-head">
+      <div>
+        <h1>Rider Profile &amp; Settings</h1>
+        <p>Manage availability, assigned campus loop, and account security.</p>
+      </div>
+    </div>
+    <div class="cm-grid-2">
+      <section class="cm-card">
+        <h3 style="margin:0 0 12px">Rider Details</h3>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div><span class="cm-kpi-label">Name</span><div style="font-weight:700">${escHtml(d.profile.name)}</div></div>
+          <div><span class="cm-kpi-label">Email</span><div style="font-weight:700">${escHtml(d.profile.email)}</div></div>
+          <div><span class="cm-kpi-label">Rider ID</span><div><code>${escHtml(d.profile.id)}</code></div></div>
+          <div><span class="cm-kpi-label">Assigned Loop</span><div style="font-weight:700">${escHtml(d.profile.zone || 'North Loop')}</div></div>
+        </div>
+      </section>
+      <section class="cm-card">
+        <h3 style="margin:0 0 12px">Shift &amp; Availability</h3>
+        <p style="color:var(--cm-muted);margin:0 0 14px">Toggle your availability using the Online/Offline button in the header.</p>
+        <a class="cm-btn cm-btn-outline cm-btn-sm" href="/login/rider">Password &amp; Recovery</a>
+      </section>
+    </div>`;
 }
 
 document.getElementById('rdLogoutBtn')?.addEventListener('click', async () => {
@@ -344,14 +442,14 @@ document.getElementById('rdLogoutBtn')?.addEventListener('click', async () => {
   window.location.href = '/login/rider';
 });
 
-document.getElementById('rdAvailBtn')?.addEventListener('click', async (e) => {
+document.getElementById('rdAvailBtn')?.addEventListener('click', async () => {
   if (!data) return;
-  const btn = e.currentTarget as HTMLButtonElement;
   const next = data.availability === 'online' ? 'offline' : 'online';
+  const availBtn = document.getElementById('rdAvailBtn') as HTMLButtonElement | null;
   try {
-    await withButtonLoading(btn, 'Updating…', async () => {
+    await withButtonLoading(availBtn, 'Updating…', async () => {
       await fetchJson('/api/rider/availability', { method: 'PATCH', body: JSON.stringify({ availability: next }) });
-      toast(`Rider is now ${next}.`);
+      toast(`Availability set to ${next}.`);
       await loadDashboard();
     });
   } catch (err) {
@@ -368,12 +466,14 @@ document.addEventListener('change', (e) => {
 
 document.addEventListener('click', async (e) => {
   const el = (e.target as HTMLElement | null)?.closest(
-    '[data-rd-tab],[data-rd-batch-status],#rdVerifyBtn,#rdCameraBtn,#rdStopCameraBtn,#rdRefreshBtn'
+    '[data-rd-tab],[data-rd-batch-status],#rdVerifyBtn,#rdCameraBtn,#rdStopCameraBtn'
   ) as HTMLElement | null;
   if (!el) return;
 
-  if (el.id === 'rdRefreshBtn') {
-    await withButtonLoading(el as HTMLButtonElement, 'Refreshing…', () => loadDashboard());
+  if (el.dataset.rdTab) {
+    tab = el.dataset.rdTab as RdTab;
+    if (tab !== 'scanner') stopCamera();
+    render();
     return;
   }
 
@@ -476,9 +576,12 @@ document.addEventListener('click', async (e) => {
     } catch (err) {
       const e = err as Error & { status?: number };
       if (e.message === 'Action already in progress.') return;
-      const isRedeemed = e.status === 409 || /already redeemed/i.test(e.message);
-      qrOutcome = isRedeemed ? 'already_redeemed' : 'error';
-      qrResultMsg = e.message;
+      const msg = e.message;
+      if (e.status === 409 || /already redeemed/i.test(msg)) qrOutcome = 'already_redeemed';
+      else if (/pickup stop|pickup point/i.test(msg)) qrOutcome = 'wrong_stop';
+      else if (/date/i.test(msg)) qrOutcome = 'wrong_date';
+      else qrOutcome = 'error';
+      qrResultMsg = msg;
       toast(qrResultMsg, 'error');
       render();
     }

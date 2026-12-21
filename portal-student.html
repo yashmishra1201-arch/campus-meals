@@ -4,27 +4,79 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Student Portal — Campus Meals</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/portal.css" />
   <script type="module" src="/dist-client/portal-student.js"></script>
 </head>
 <body class="cm-portal-body">
   <div class="cm-portal-shell">
     <aside class="cm-portal-sidebar" id="portalSidebar">
-      <a class="cm-brand" href="/"><span class="cm-brand-mark">CM</span><span>Campus Meals</span></a>
-      <nav class="cm-portal-nav">
-        <button class="active" data-st-tab="dashboard">Dashboard</button>
-        <button data-st-tab="menu">Meal Discovery</button>
-        <button data-st-tab="subscriptions">Subscriptions</button>
-        <button data-st-tab="qr">Pickup QR Pass</button>
-        <button data-st-tab="history">Meal History</button>
+      <div class="cm-sidebar-head">
+        <a class="cm-brand" href="/"><span class="cm-brand-mark">CM</span><span>Campus Meals</span></a>
+        <button type="button" id="portalCollapseBtn" class="cm-collapse-btn" aria-label="Collapse sidebar" aria-pressed="false" title="Collapse sidebar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+      </div>
+
+      <nav class="cm-portal-nav" aria-label="Student portal navigation">
+        <button class="active" data-st-tab="dashboard">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+          <span class="cm-nav-label">Dashboard</span>
+        </button>
+        <button data-st-tab="menu">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+          <span class="cm-nav-label">Explore Menu</span>
+        </button>
+        <button data-st-tab="subscriptions">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+          <span class="cm-nav-label">Subscriptions &amp; Wallet</span>
+        </button>
+        <button data-st-tab="schedule">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+          <span class="cm-nav-label">Skip / Swap Meals</span>
+        </button>
+        <button data-st-tab="qr">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/></svg>
+          <span class="cm-nav-label">QR Meal Pass</span>
+        </button>
+        <button data-st-tab="history">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+          <span class="cm-nav-label">Order History</span>
+        </button>
+        <button data-st-tab="profile">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4 3.4-6 8-6s7.2 2 8 6"/></svg>
+          <span class="cm-nav-label">Profile &amp; Settings</span>
+        </button>
       </nav>
-      <button class="cm-btn cm-btn-ghost cm-btn-sm" id="stLogoutBtn">Sign Out</button>
+
+      <div class="cm-sidebar-user">
+        <span class="cm-avatar" id="sidebarAvatar">ST</span>
+        <div class="cm-sidebar-user-meta">
+          <strong id="sidebarUserName">Student</strong>
+          <span id="sidebarUserRole">Student Portal</span>
+        </div>
+      </div>
+
+      <button class="cm-btn cm-btn-ghost cm-btn-sm" id="stLogoutBtn">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+        <span class="cm-logout-label">Sign Out</span>
+      </button>
     </aside>
 
     <div class="cm-portal-main">
       <header class="cm-portal-topbar">
-        <strong id="stTopTitle">Student Dashboard</strong>
-        <div style="display:flex;align-items:center;gap:10px">
+        <div class="cm-topbar-left">
+          <div>
+            <span class="cm-topbar-crumb" id="portalBreadcrumb">Student Portal / Dashboard</span>
+            <strong class="cm-topbar-title" id="portalPageHeading">Dashboard</strong>
+          </div>
+        </div>
+        <div class="cm-topbar-actions">
+          <a class="cm-icon-link" href="/contact" title="Help &amp; Support" aria-label="Help and Support">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+          </a>
           <span class="cm-pill cm-pill-orange" id="stUserBadge">Student</span>
         </div>
       </header>

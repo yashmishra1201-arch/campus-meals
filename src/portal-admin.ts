@@ -1,4 +1,5 @@
 import { escHtml } from './ui/a11y.js';
+import { renderBarChart, renderDonutChart } from './ui/charts.js';
 import { initPortalShell } from './ui/portal-shell.js';
 import { animatePanelEnter, bindSpringButtons } from './visual/motion-system.js';
 import {
@@ -10,7 +11,7 @@ import {
 } from './ui/view-states.js';
 import { initSwiggyMcpCentre, refreshMcpCentreData, renderSwiggyMcpCentre } from './mcp-centre.js';
 
-type AdTab = 'overview' | 'orders' | 'pickups' | 'directory' | 'mcp';
+type AdTab = 'overview' | 'orders' | 'batches' | 'pickups' | 'directory' | 'analytics' | 'mcp';
 
 interface AdminOverviewData {
   admin: { id: string; name: string; email: string };
@@ -52,6 +53,8 @@ let data: AdminOverviewData | null = null;
 let orderSearch = '';
 let orderStatusFilter = 'all';
 let orderDateFilter = '';
+let orderPage = 1;
+const ORDERS_PER_PAGE = 12;
 let dirRoleFilter = 'all';
 let dirSearch = '';
 
@@ -62,6 +65,7 @@ function toast(msg: string, type: 'success' | 'error' | 'info' = 'success'): voi
 const shell = initPortalShell({
   navButtonSelector: '[data-ad-tab]',
   tabAttribute: 'data-ad-tab',
+  portalLabel: 'Operations Admin',
   onSelectTab: (next) => {
     activeTab = next as AdTab;
     if (activeTab === 'mcp') void refreshMcpCentreData();
@@ -89,6 +93,7 @@ async function loadOverview(): Promise<void> {
     data = await fetchJson<AdminOverviewData>('/api/admin/overview');
     const badge = document.getElementById('adUserBadge');
     if (badge) badge.textContent = `${data.admin.name} · Ops Admin`;
+    shell.setUserProfile(data.admin.name, 'Operations Admin');
     render();
   } catch (err) {
     const msg = (err as Error).message || 'Failed to load Operations Admin.';
@@ -109,7 +114,6 @@ let lastAnimatedTab = '';
 
 function render(): void {
   const canvas = document.getElementById('adCanvas');
-  const title = document.getElementById('adTopTitle');
   if (!canvas) return;
 
   shell.setActiveTab(activeTab);
@@ -120,135 +124,85 @@ function render(): void {
       bindSpringButtons(canvas);
     });
   }
-  if (title) {
-    title.textContent =
-      activeTab === 'overview'
-        ? 'Operations Overview'
-        : activeTab === 'orders'
-          ? 'Orders & Subscriptions'
-          : activeTab === 'pickups'
-            ? 'Pickup Points & Meal Slots'
-            : activeTab === 'directory'
-              ? 'Students, Riders & Kitchens'
-              : 'Swiggy MCP Centre';
-  }
 
   if (activeTab === 'mcp') {
-    canvas.innerHTML = renderSwiggyMcpCentre();
+    renderSwiggyMcpCentre();
     return;
   }
 
   if (!data) return;
   const d = data;
-  const activeStudents = d.users.filter((u) => u.role === 'student' && u.status === 'active').length;
-  const activeSubs = d.subscriptions.filter((s) => s.status === 'active').length;
-  const onlineRiders = (d.riders || []).filter((r) => r.availability === 'online').length;
-  const totalRiders = (d.riders || []).length;
-  const todayStr = d.demandSummary?.mealDate || d.istClock?.dateStr || '';
-  const todayOrders = d.orders.filter((o) => o.mealDate === todayStr);
-  const pendingPrep = todayOrders.filter((o) => o.status === 'confirmed' || o.status === 'preparing').length;
+  const students = d.users.filter((u) => u.role === 'student' && u.status === 'active');
+  const activeSubs = d.subscriptions.filter((s) => s.status === 'active');
+  const restaurants = d.users.filter((u) => u.role === 'restaurant' && u.status === 'active');
+  const riders = d.users.filter((u) => u.role === 'rider' && u.status === 'active');
+  const batches = d.batches || [];
+  const pendingBatches = batches.filter((b) => b.status !== 'completed');
+  const summary = d.demandSummary;
 
   if (activeTab === 'overview') {
-    const demandRows = d.demandSummary?.byRestaurantAndDish || [];
-    const ppDemand = Object.entries(d.demandSummary?.byPickupPoint || {});
+    const dishBars = (summary?.byRestaurantAndDish || []).map((x) => ({
+      label: x.dishName,
+      value: x.count,
+      color: '#FC8019',
+      hint: x.restaurantId,
+    }));
+    const gateBars = Object.entries(summary?.byPickupPoint || {}).map(([label, value]) => ({
+      label,
+      value,
+      color: '#3478C9',
+    }));
+
     canvas.innerHTML = `
-      <section class="cm-admin-hero" aria-label="Operations control header">
+      <div class="cm-page-head">
         <div>
-          <span class="cm-eyebrow">Campus Operations Control · ${escHtml(d.istClock?.timeStr || 'IST')} Asia/Kolkata</span>
-          <h2 style="margin:2px 0 4px;font-size:21px">Welcome, ${escHtml(d.admin.name)}</h2>
-          <p style="margin:0;color:var(--cm-muted);font-size:13.5px">
-            ${d.pickupPoints.length} pickup gates · ${d.mealSlots.length} meal slots · ${d.demandSummary?.lockedCount ?? 0} orders locked for ${escHtml(todayStr)}
-          </p>
+          <span class="cm-eyebrow">Campus Control · ${escHtml(d.istClock?.timeStr || 'IST')} Asia/Kolkata</span>
+          <h1>Campus Operations Command Center</h1>
+          <p>Real-time visibility across student subscriptions, kitchen prep manifests, rider batches, and QR handovers.</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button type="button" class="cm-btn cm-btn-outline cm-btn-sm" id="adRefreshBtn">Refresh</button>
-          <button type="button" class="cm-btn cm-btn-primary cm-btn-sm" id="adLockDemandBtn">Lock 8 PM Demand Batch</button>
+          <button type="button" id="adLockDemandBtn" class="cm-btn cm-btn-primary cm-btn-sm">Lock 8 PM Demand</button>
+          <button type="button" id="adRefreshBtn" class="cm-btn cm-btn-outline cm-btn-sm">Refresh</button>
         </div>
-      </section>
+      </div>
 
-      <div class="cm-grid-4">
-        <div class="cm-card">
-          <span class="cm-eyebrow">Active Students &amp; Plans</span>
-          <h3>${activeStudents} / ${activeSubs}</h3>
-          <p>${activeStudents} active students · ${activeSubs} active plans</p>
-        </div>
-        <div class="cm-card">
-          <span class="cm-eyebrow">Confirmed Today</span>
-          <h3>${d.demandSummary?.totalConfirmed ?? 0}</h3>
-          <p>${d.demandSummary?.totalSkipped ?? 0} skipped · ${d.demandSummary?.totalCancelled ?? 0} cancelled</p>
-        </div>
-        <div class="cm-card">
-          <span class="cm-eyebrow">Kitchen &amp; Pickup</span>
-          <h3>${pendingPrep} / ${d.kitchenStats?.ready ?? 0}</h3>
-          <p>${pendingPrep} prepping · ${d.kitchenStats?.ready ?? 0} ready · ${d.kitchenStats?.delivered ?? 0} delivered</p>
-        </div>
-        <div class="cm-card">
-          <span class="cm-eyebrow">Riders &amp; Exceptions</span>
-          <h3>${onlineRiders} / ${totalRiders}</h3>
-          <p>${onlineRiders} riders online · ${(d.failedHandovers || []).length} failed QR</p>
-        </div>
+      <div class="cm-kpi-grid">
+        <div class="cm-kpi-card"><span class="cm-kpi-label">Active Students</span><div class="cm-kpi-value">${students.length}</div><span class="cm-kpi-sub">${activeSubs.length} active subscriptions</span></div>
+        <div class="cm-kpi-card"><span class="cm-kpi-label">Today's Expected Meals</span><div class="cm-kpi-value">${summary?.totalConfirmed ?? 0}</div><span class="cm-kpi-sub">${summary?.lockedCount ?? 0} locked at cutoff</span></div>
+        <div class="cm-kpi-card"><span class="cm-kpi-label">Meals Prepared / Delivered</span><div class="cm-kpi-value">${(d.kitchenStats?.ready ?? 0) + (d.kitchenStats?.delivered ?? 0)}</div><span class="cm-kpi-sub">${d.kitchenStats?.delivered ?? 0} QR handovers complete</span></div>
+        <div class="cm-kpi-card"><span class="cm-kpi-label">Ecosystem Partners</span><div class="cm-kpi-value">${restaurants.length} / ${riders.length}</div><span class="cm-kpi-sub">${pendingBatches.length} pending batch(es)</span></div>
       </div>
 
       <div class="cm-grid-2">
-        <section class="cm-card" aria-label="Restaurant-wise demand">
-          <h3 style="margin:0 0 10px">Restaurant-Wise Demand (${escHtml(todayStr)})</h3>
-          ${
-            demandRows.length === 0
-              ? renderEmptyState('No confirmed demand today', 'Confirmed orders for today will aggregate here by restaurant and dish.')
-              : demandRows
-                  .map(
-                    (row) => `<div class="cm-visual-row" style="padding:8px 0;border-bottom:1px solid var(--cm-border)">
-                      <span><strong>${escHtml(row.dishName)}</strong> <small style="color:var(--cm-muted)">(${escHtml(row.restaurantId)})</small></span>
-                      <strong>${row.count} meals</strong>
-                    </div>`
-                  )
-                  .join('')
-          }
+        <section class="cm-card">
+          <h3 style="margin:0 0 12px">Consolidated Kitchen Demand</h3>
+          ${renderBarChart(dishBars, 'No confirmed orders in today’s batch yet.')}
         </section>
-        <section class="cm-card" aria-label="Pickup gate demand">
-          <h3 style="margin:0 0 10px">Demand by Pickup Gate</h3>
-          ${
-            ppDemand.length === 0
-              ? renderEmptyState('No pickup-gate demand today', 'Confirmed orders will group here by hostel pickup gate.')
-              : ppDemand
-                  .map(
-                    ([pp, count]) => `<div class="cm-visual-row" style="padding:8px 0;border-bottom:1px solid var(--cm-border)">
-                      <span>${escHtml(pp)}</span>
-                      <strong>${count} boxes</strong>
-                    </div>`
-                  )
-                  .join('')
-          }
+        <section class="cm-card">
+          <h3 style="margin:0 0 12px">Hostel Pickup Gate Distribution</h3>
+          ${renderBarChart(gateBars, 'No pickup gate distribution yet.')}
         </section>
       </div>
 
-      <section class="cm-card" aria-label="Delivery batches and rider assignment">
+      <section class="cm-card">
         <div class="cm-visual-row" style="margin-bottom:10px">
-          <h3 style="margin:0">Delivery Batches &amp; Rider Dispatch (${(d.batches || []).length})</h3>
-          <span class="cm-muted">Kitchen packed: ${d.kitchenStats?.packed ?? 0}/${d.kitchenStats?.total ?? 0}</span>
+          <h3 style="margin:0">Recent Support &amp; Partner Inquiries (${d.inquiries.length})</h3>
         </div>
         ${
-          (d.batches || []).length === 0
-            ? renderEmptyState('No delivery batches for today', 'Use Lock 8 PM Demand Batch once confirmed orders exist for today.')
+          d.inquiries.length === 0
+            ? renderEmptyState('No inquiries yet', 'Messages submitted on the Contact & Support page appear here.')
             : `<div class="cm-table-wrap">
                 <table class="cm-table">
-                  <thead><tr><th>Batch</th><th>Pickup Point</th><th>Meals</th><th>Status</th><th>Rider</th><th>Assign</th></tr></thead>
+                  <thead><tr><th>From</th><th>Type</th><th>Message</th><th>Received</th></tr></thead>
                   <tbody>
-                    ${(d.batches || [])
+                    ${d.inquiries
+                      .slice(0, 6)
                       .map(
-                        (b) => `<tr>
-                          <td><code>${escHtml(b.batchId)}</code></td>
-                          <td>${escHtml(b.pickupPointName)}</td>
-                          <td>${b.orderIds.length}</td>
-                          <td><span class="cm-pill ${b.status === 'completed' ? 'cm-pill-green' : 'cm-pill-orange'}">${escHtml(b.status.replace(/_/g, ' '))}</span></td>
-                          <td>
-                            <select class="cm-select" style="max-width:190px" id="batchRider_${escHtml(b.batchId)}" aria-label="Select rider for batch ${escHtml(b.batchId)}">
-                              ${(d.riders || [])
-                                .map((r) => `<option value="${escHtml(r.id)}" ${b.riderId === r.id ? 'selected' : ''}>${escHtml(r.name)} (${escHtml(r.availability)})</option>`)
-                                .join('')}
-                            </select>
-                          </td>
-                          <td><button type="button" class="cm-btn cm-btn-primary cm-btn-sm" data-ad-assign-batch="${escHtml(b.batchId)}">Assign</button></td>
+                        (inq) => `<tr>
+                          <td><strong>${escHtml(inq.name)}</strong><div style="font-size:12px;color:var(--cm-muted)">${escHtml(inq.email)}</div></td>
+                          <td><span class="cm-pill cm-pill-blue">${escHtml(inq.role)}</span></td>
+                          <td>${escHtml(inq.message)}</td>
+                          <td>${escHtml(new Date(inq.createdAt).toLocaleString())}</td>
                         </tr>`
                       )
                       .join('')}
@@ -256,177 +210,114 @@ function render(): void {
                 </table>
               </div>`
         }
-      </section>
+      </section>`;
+    return;
+  }
 
-      <div class="cm-grid-2">
-        <section class="cm-card" aria-label="Failed handover monitoring">
-          <h3 style="margin:0 0 10px">Failed Handover Monitoring (${(d.failedHandovers || []).length})</h3>
-          ${
-            (d.failedHandovers || []).length === 0
-              ? renderEmptyState('No failed QR handovers', 'Invalid, expired, or wrong-stop QR scan attempts appear here.')
-              : `<div class="cm-table-wrap">
-                  <table class="cm-table">
-                    <thead><tr><th>Time</th><th>Rider</th><th>Reason</th><th>Token</th></tr></thead>
-                    <tbody>
-                      ${(d.failedHandovers || [])
-                        .slice(0, 8)
-                        .map(
-                          (f) => `<tr>
-                            <td>${new Date(f.timestamp).toLocaleTimeString()}</td>
-                            <td><code>${escHtml(f.riderId)}</code></td>
-                            <td>${escHtml(f.reason)}</td>
-                            <td><code>${escHtml(f.qrSnippet)}</code></td>
-                          </tr>`
-                        )
-                        .join('')}
-                    </tbody>
-                  </table>
-                </div>`
-          }
-        </section>
-
-        <section class="cm-card" aria-label="Recent contact inquiries">
-          <h3 style="margin:0 0 10px">Recent Inquiries (${d.inquiries.length})</h3>
-          ${
-            d.inquiries.length === 0
-              ? renderEmptyState('No contact inquiries yet', 'Submissions from the Contact page appear here.')
-              : d.inquiries
-                  .slice(0, 5)
-                  .map(
-                    (inq) => `<div style="padding:8px 0;border-bottom:1px solid var(--cm-border)">
-                      <strong>${escHtml(inq.name)}</strong> <small style="color:var(--cm-muted)">(${escHtml(inq.role)}) · ${escHtml(inq.email)}</small>
-                      <p style="margin:4px 0 0;font-size:13.5px">${escHtml(inq.message)}</p>
-                    </div>`
-                  )
-                  .join('')
-          }
-        </section>
-      </div>`;
-  } else if (activeTab === 'orders') {
-    const q = orderSearch.trim().toLowerCase();
+  if (activeTab === 'orders') {
     const filtered = d.orders.filter((o) => {
       if (orderStatusFilter !== 'all' && o.status !== orderStatusFilter) return false;
       if (orderDateFilter && o.mealDate !== orderDateFilter) return false;
-      if (q && !`${o.orderId} ${o.studentName} ${o.dishName} ${o.pickupPointName}`.toLowerCase().includes(q)) return false;
+      if (orderSearch && !`${o.orderId} ${o.studentName} ${o.dishName} ${o.pickupPointName}`.toLowerCase().includes(orderSearch.toLowerCase())) {
+        return false;
+      }
       return true;
     });
+    const totalPages = Math.max(1, Math.ceil(filtered.length / ORDERS_PER_PAGE));
+    if (orderPage > totalPages) orderPage = totalPages;
+    const pageRows = filtered.slice((orderPage - 1) * ORDERS_PER_PAGE, orderPage * ORDERS_PER_PAGE);
 
     canvas.innerHTML = `
-      <section class="cm-card" aria-label="Order monitoring">
-        <div class="cm-visual-row" style="margin-bottom:12px">
-          <h3 style="margin:0">Order &amp; Cancellation Monitoring (${filtered.length} of ${d.orders.length})</h3>
-          <span class="cm-pill cm-pill-muted">Simulated closed-loop amounts</span>
+      <div class="cm-page-head">
+        <div>
+          <h1>Order &amp; Meal Lifecycle Monitoring</h1>
+          <p>Track every order from subscription allocation through cutoff lock, kitchen prep, and QR verification.</p>
         </div>
+      </div>
+
+      <section class="cm-card">
         <div class="cm-filter-bar">
-          <input id="adOrderSearch" class="cm-input" style="max-width:240px" placeholder="Search order, student, dish…" value="${escHtml(orderSearch)}" aria-label="Search orders" />
-          <input id="adOrderDateFilter" class="cm-input" type="date" style="max-width:170px" value="${escHtml(orderDateFilter)}" aria-label="Filter orders by meal date" />
-          <select id="adOrderStatusFilter" class="cm-select" style="max-width:180px" aria-label="Filter orders by status">
+          <input id="adOrderSearch" class="cm-input" type="search" placeholder="Search order, student, dish, or gate..." value="${escHtml(orderSearch)}" style="max-width:260px" />
+          <input id="adOrderDateFilter" class="cm-input" type="date" value="${escHtml(orderDateFilter)}" style="width:auto" />
+          <select id="adOrderStatusFilter" class="cm-select" style="width:auto">
             <option value="all" ${orderStatusFilter === 'all' ? 'selected' : ''}>All Statuses</option>
-            ${['confirmed', 'preparing', 'packed', 'ready_for_dispatch', 'handed_over', 'delivered', 'skipped', 'cancelled']
-              .map((st) => `<option value="${st}" ${orderStatusFilter === st ? 'selected' : ''}>${st.replace(/_/g, ' ')}</option>`)
-              .join('')}
+            <option value="confirmed" ${orderStatusFilter === 'confirmed' ? 'selected' : ''}>Confirmed</option>
+            <option value="preparing" ${orderStatusFilter === 'preparing' ? 'selected' : ''}>Preparing</option>
+            <option value="packed" ${orderStatusFilter === 'packed' ? 'selected' : ''}>Packed</option>
+            <option value="ready_for_dispatch" ${orderStatusFilter === 'ready_for_dispatch' ? 'selected' : ''}>Ready for Dispatch</option>
+            <option value="handed_over" ${orderStatusFilter === 'handed_over' ? 'selected' : ''}>Handed Over</option>
+            <option value="delivered" ${orderStatusFilter === 'delivered' ? 'selected' : ''}>Delivered</option>
+            <option value="skipped" ${orderStatusFilter === 'skipped' ? 'selected' : ''}>Skipped</option>
           </select>
-          ${orderSearch || orderDateFilter || orderStatusFilter !== 'all' ? '<button type="button" id="adClearOrderFilters" class="cm-btn cm-btn-ghost cm-btn-sm">Reset Filters</button>' : ''}
+          <button type="button" id="adClearOrderFilters" class="cm-btn cm-btn-ghost cm-btn-sm">Reset</button>
         </div>
+
         ${
-          filtered.length === 0
-            ? renderEmptyState('No matching orders', 'Try adjusting your search query, date, or status filter.')
+          pageRows.length === 0
+            ? renderEmptyState('No matching orders', 'Adjust your search or status filter.')
             : `<div class="cm-table-wrap">
                 <table class="cm-table">
-                  <thead><tr><th>Order</th><th>Student</th><th>Dish</th><th>Date</th><th>Pickup Point</th><th>Status</th><th>Credit Value</th></tr></thead>
+                  <thead><tr><th>Order</th><th>Date</th><th>Student</th><th>Dish</th><th>Pickup Gate</th><th>Amount</th><th>Status</th></tr></thead>
                   <tbody>
-                    ${filtered
+                    ${pageRows
                       .map(
                         (o) => `<tr>
                           <td><code>${escHtml(o.orderId)}</code></td>
-                          <td>${escHtml(o.studentName)}</td>
-                          <td>${escHtml(o.dishName)}</td>
                           <td>${escHtml(o.mealDate)}</td>
+                          <td><strong>${escHtml(o.studentName)}</strong></td>
+                          <td>${escHtml(o.dishName)}</td>
                           <td>${escHtml(o.pickupPointName)}</td>
-                          <td><span class="cm-pill ${orderPillClass(o.status)}">${escHtml(o.status.replace(/_/g, ' '))}</span></td>
                           <td>₹${o.amountInr}</td>
+                          <td><span class="cm-pill ${orderPillClass(o.status)}">${escHtml(o.status.replace(/_/g, ' '))}</span></td>
                         </tr>`
                       )
                       .join('')}
                   </tbody>
                 </table>
-              </div>`
-        }
-      </section>
-
-      <section class="cm-card" aria-label="Subscriptions overview">
-        <h3 style="margin:0 0 12px">Student Subscriptions (${d.subscriptions.length})</h3>
-        ${
-          d.subscriptions.length === 0
-            ? renderEmptyState('No subscriptions recorded', 'Activated student meal plans will appear here.')
-            : `<div class="cm-table-wrap">
-                <table class="cm-table">
-                  <thead><tr><th>Student ID</th><th>Plan</th><th>Status</th><th>Remaining Credits</th></tr></thead>
-                  <tbody>
-                    ${d.subscriptions
-                      .map(
-                        (s) => `<tr>
-                          <td><code>${escHtml(s.studentId)}</code></td>
-                          <td><strong>${escHtml(s.plan)}</strong></td>
-                          <td><span class="cm-pill ${s.status === 'active' ? 'cm-pill-green' : 'cm-pill-muted'}">${escHtml(s.status)}</span></td>
-                          <td>${s.mealsRemaining}</td>
-                        </tr>`
-                      )
-                      .join('')}
-                  </tbody>
-                </table>
+              </div>
+              <div class="cm-visual-row" style="margin-top:12px">
+                <span style="font-size:12.5px;color:var(--cm-muted)">Showing ${(orderPage - 1) * ORDERS_PER_PAGE + 1}–${Math.min(orderPage * ORDERS_PER_PAGE, filtered.length)} of ${filtered.length}</span>
+                <div style="display:flex;gap:6px">
+                  <button type="button" class="cm-btn cm-btn-outline cm-btn-sm" id="adOrdersPrev" ${orderPage <= 1 ? 'disabled' : ''}>Prev</button>
+                  <button type="button" class="cm-btn cm-btn-outline cm-btn-sm" id="adOrdersNext" ${orderPage >= totalPages ? 'disabled' : ''}>Next</button>
+                </div>
               </div>`
         }
       </section>`;
-  } else if (activeTab === 'pickups') {
+    return;
+  }
+
+  if (activeTab === 'batches') {
+    const riderOpts = (d.riders || riders).map((r) => `<option value="${escHtml(r.id)}">${escHtml(r.name)} (${escHtml(r.availability || 'online')})</option>`).join('');
     canvas.innerHTML = `
-      <section class="cm-card" aria-label="Campus pickup points">
-        <h3 style="margin:0 0 12px">Campus Pickup Points (${d.pickupPoints.length})</h3>
-        <div class="cm-filter-bar">
-          <input id="adNewPpName" class="cm-input" style="max-width:240px" placeholder="New pickup gate name" aria-label="New pickup point name" />
-          <input id="adNewPpZone" class="cm-input" style="max-width:190px" placeholder="Campus zone" aria-label="Campus zone" />
-          <button type="button" class="cm-btn cm-btn-primary cm-btn-sm" id="adAddPpBtn">Add Pickup Point</button>
+      <div class="cm-page-head">
+        <div>
+          <h1>Batch Management &amp; Rider Assignment</h1>
+          <p>Assign consolidated hostel-gate batches to available campus riders and monitor dispatch progress.</p>
         </div>
-        ${
-          d.pickupPoints.length === 0
-            ? renderEmptyState('No pickup points configured', 'Add a campus hostel gate above.')
-            : `<div class="cm-table-wrap">
-                <table class="cm-table">
-                  <thead><tr><th>ID</th><th>Name</th><th>Zone</th><th>Batch</th><th>Status</th></tr></thead>
-                  <tbody>
-                    ${d.pickupPoints
-                      .map(
-                        (pp) => `<tr>
-                          <td><code>${escHtml(pp.id)}</code></td>
-                          <td><strong>${escHtml(pp.name)}</strong></td>
-                          <td>${escHtml(pp.zone)}</td>
-                          <td>${escHtml(pp.batchCode)}</td>
-                          <td><span class="cm-pill ${pp.active ? 'cm-pill-green' : 'cm-pill-muted'}">${pp.active ? 'Active' : 'Inactive'}</span></td>
-                        </tr>`
-                      )
-                      .join('')}
-                  </tbody>
-                </table>
-              </div>`
-        }
-      </section>
+      </div>
 
-      <section class="cm-card" aria-label="Meal slot configuration">
-        <h3 style="margin:0 0 12px">Meal Slot Configuration (${d.mealSlots.length})</h3>
+      <section class="cm-card">
         ${
-          d.mealSlots.length === 0
-            ? renderEmptyState('No meal slots configured', 'Meal slots control kitchen cutoff and delivery windows.')
+          batches.length === 0
+            ? renderEmptyState('No batches generated yet', 'Batches are created automatically as orders are scheduled.')
             : `<div class="cm-table-wrap">
                 <table class="cm-table">
-                  <thead><tr><th>Slot</th><th>Delivery Window</th><th>Cutoff Time</th><th>Action</th></tr></thead>
+                  <thead><tr><th>Batch ID</th><th>Pickup Gate</th><th>Meals</th><th>Status</th><th>Assigned Rider</th><th>Action</th></tr></thead>
                   <tbody>
-                    ${d.mealSlots
+                    ${batches
                       .map(
-                        (s) => `<tr>
-                          <td><strong>${escHtml(s.label)}</strong></td>
-                          <td>${escHtml(s.deliveryWindow)}</td>
-                          <td><input class="cm-input" style="max-width:110px" id="slotCutoff_${escHtml(s.id)}" value="${escHtml(s.cutoffTime)}" aria-label="Cutoff time for ${escHtml(s.label)}" /></td>
-                          <td><button type="button" class="cm-btn cm-btn-outline cm-btn-sm" data-ad-save-slot="${escHtml(s.id)}">Save Cutoff</button></td>
+                        (b) => `<tr>
+                          <td><code>${escHtml(b.batchId)}</code></td>
+                          <td><strong>${escHtml(b.pickupPointName)}</strong></td>
+                          <td>${b.orderIds.length}</td>
+                          <td><span class="cm-pill cm-pill-blue">${escHtml(b.status.replace(/_/g, ' '))}</span></td>
+                          <td>
+                            <select id="batchRider_${escHtml(b.batchId)}" class="cm-select" style="width:auto;min-width:170px">
+                              ${riderOpts}
+                            </select>
+                          </td>
+                          <td><button type="button" class="cm-btn cm-btn-primary cm-btn-sm" data-ad-assign-batch="${escHtml(b.batchId)}">Assign Rider</button></td>
                         </tr>`
                       )
                       .join('')}
@@ -435,27 +326,87 @@ function render(): void {
               </div>`
         }
       </section>`;
-  } else {
-    const dq = dirSearch.trim().toLowerCase();
+    return;
+  }
+
+  if (activeTab === 'pickups') {
+    canvas.innerHTML = `
+      <div class="cm-page-head">
+        <div>
+          <h1>Pickup Gates &amp; Cutoff Schedules</h1>
+          <p>Configure campus hostel pickup points and daily meal cutoff times.</p>
+        </div>
+      </div>
+
+      <div class="cm-grid-2">
+        <section class="cm-card">
+          <h3 style="margin:0 0 12px">Active Campus Pickup Gates</h3>
+          <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+            <input id="adNewPpName" class="cm-input" placeholder="Gate Name (e.g. Kaveri Gate)" style="flex:1;min-width:160px" />
+            <input id="adNewPpZone" class="cm-input" placeholder="Zone (e.g. West Hostel)" style="flex:1;min-width:140px" />
+            <button type="button" id="adAddPpBtn" class="cm-btn cm-btn-primary cm-btn-sm">Add Gate</button>
+          </div>
+          <div class="cm-table-wrap">
+            <table class="cm-table">
+              <thead><tr><th>ID</th><th>Name</th><th>Zone</th><th>Batch Code</th></tr></thead>
+              <tbody>
+                ${d.pickupPoints.map((pp) => `<tr><td><code>${escHtml(pp.id)}</code></td><td><strong>${escHtml(pp.name)}</strong></td><td>${escHtml(pp.zone)}</td><td><span class="cm-pill cm-pill-muted">${escHtml(pp.batchCode)}</span></td></tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="cm-card">
+          <h3 style="margin:0 0 12px">Meal Slots &amp; Cutoff Enforcement</h3>
+          <div style="display:flex;flex-direction:column;gap:12px">
+            ${d.mealSlots
+              .map(
+                (ms) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;border:1px solid var(--cm-border);border-radius:12px;flex-wrap:wrap">
+                  <div>
+                    <strong>${escHtml(ms.label)}</strong>
+                    <div style="font-size:12px;color:var(--cm-muted)">${escHtml(ms.deliveryWindow)}</div>
+                  </div>
+                  <div style="display:flex;gap:8px;align-items:center">
+                    <input id="slotCutoff_${escHtml(ms.id)}" class="cm-input" type="time" value="${escHtml(ms.cutoffTime)}" style="width:120px" />
+                    <button type="button" class="cm-btn cm-btn-outline cm-btn-sm" data-ad-save-slot="${escHtml(ms.id)}">Save</button>
+                  </div>
+                </div>`
+              )
+              .join('')}
+          </div>
+        </section>
+      </div>`;
+    return;
+  }
+
+  if (activeTab === 'directory') {
     const filteredUsers = d.users.filter((u) => {
       if (dirRoleFilter !== 'all' && u.role !== dirRoleFilter) return false;
-      if (dq && !`${u.id} ${u.name} ${u.email} ${u.campusZone || ''}`.toLowerCase().includes(dq)) return false;
+      if (dirSearch && !`${u.id} ${u.name} ${u.email} ${u.campusZone || ''}`.toLowerCase().includes(dirSearch.toLowerCase())) {
+        return false;
+      }
       return true;
     });
 
     canvas.innerHTML = `
-      <section class="cm-card" aria-label="Campus directory">
-        <h3 style="margin:0 0 12px">Students, Riders &amp; Restaurants Directory (${filteredUsers.length})</h3>
-        <div class="cm-filter-bar">
-          <div class="cm-chip-row" role="group" aria-label="Filter directory by role">
-            ${['all', 'student', 'rider', 'restaurant', 'admin']
-              .map(
-                (r) => `<button type="button" class="cm-chip ${dirRoleFilter === r ? 'active' : ''}" data-ad-dir-role="${r}">${r === 'all' ? 'All Roles' : r[0].toUpperCase() + r.slice(1)}</button>`
-              )
-              .join('')}
-          </div>
-          <input id="adDirSearch" class="cm-input" style="max-width:240px" placeholder="Search name, email, zone…" value="${escHtml(dirSearch)}" aria-label="Search directory" />
+      <div class="cm-page-head">
+        <div>
+          <h1>Ecosystem Directory</h1>
+          <p>All registered students, partner restaurants, and campus riders.</p>
         </div>
+      </div>
+
+      <section class="cm-card">
+        <div class="cm-filter-bar">
+          <input id="adDirSearch" class="cm-input" type="search" placeholder="Search name, email, or zone..." value="${escHtml(dirSearch)}" style="max-width:260px" />
+          <div class="cm-chip-row">
+            <button type="button" class="cm-chip ${dirRoleFilter === 'all' ? 'active' : ''}" data-ad-dir-role="all">All</button>
+            <button type="button" class="cm-chip ${dirRoleFilter === 'student' ? 'active' : ''}" data-ad-dir-role="student">Students</button>
+            <button type="button" class="cm-chip ${dirRoleFilter === 'restaurant' ? 'active' : ''}" data-ad-dir-role="restaurant">Restaurants</button>
+            <button type="button" class="cm-chip ${dirRoleFilter === 'rider' ? 'active' : ''}" data-ad-dir-role="rider">Riders</button>
+          </div>
+        </div>
+
         ${
           filteredUsers.length === 0
             ? renderEmptyState('No matching accounts', 'Try a different role filter or search query.')
@@ -483,7 +434,49 @@ function render(): void {
               </div>`
         }
       </section>`;
+    return;
   }
+
+  // Analytics & Reporting
+  const delivered = d.orders.filter((o) => o.status === 'delivered').length;
+  const skipped = d.orders.filter((o) => o.status === 'skipped').length;
+  const activeOrdersCount = d.orders.filter((o) => o.status !== 'skipped' && o.status !== 'cancelled').length;
+
+  canvas.innerHTML = `
+    <div class="cm-page-head">
+      <div>
+        <h1>Operations Analytics &amp; Reporting</h1>
+        <p>Live metrics derived directly from database orders, subscriptions, and QR handovers.</p>
+      </div>
+    </div>
+
+    <div class="cm-kpi-grid">
+      <div class="cm-kpi-card"><span class="cm-kpi-label">Estimated Batch Revenue</span><div class="cm-kpi-value">₹${summary?.estimatedRevenueInr ?? 0}</div><span class="cm-kpi-sub">Today's confirmed meals</span></div>
+      <div class="cm-kpi-card"><span class="cm-kpi-label">Active Subscriptions</span><div class="cm-kpi-value">${activeSubs.length}</div><span class="cm-kpi-sub">Of ${students.length} active students</span></div>
+      <div class="cm-kpi-card"><span class="cm-kpi-label">Pre-Cutoff Skips</span><div class="cm-kpi-value">${skipped}</div><span class="cm-kpi-sub">Zero kitchen wastage</span></div>
+      <div class="cm-kpi-card"><span class="cm-kpi-label">Completed Handovers</span><div class="cm-kpi-value">${delivered}</div><span class="cm-kpi-sub">QR-verified deliveries</span></div>
+    </div>
+
+    <div class="cm-grid-2">
+      <section class="cm-card">
+        <h3 style="margin:0 0 12px">Order Lifecycle Breakdown</h3>
+        ${renderDonutChart(
+          [
+            { label: 'Delivered', value: delivered, color: '#16A34A' },
+            { label: 'In Progress', value: Math.max(0, activeOrdersCount - delivered), color: '#FC8019' },
+            { label: 'Skipped', value: skipped, color: '#737373' },
+          ],
+          'Orders'
+        )}
+      </section>
+      <section class="cm-card">
+        <h3 style="margin:0 0 12px">Pickup Gate Demand</h3>
+        ${renderBarChart(
+          Object.entries(summary?.byPickupPoint || {}).map(([label, value]) => ({ label, value, color: '#3478C9' })),
+          'No pickup gate demand recorded yet.'
+        )}
+      </section>
+    </div>`;
 }
 
 initSwiggyMcpCentre(toast, () => {
@@ -500,6 +493,7 @@ document.addEventListener('input', (e) => {
   if (!t) return;
   if (t.id === 'adOrderSearch') {
     orderSearch = t.value;
+    orderPage = 1;
     render();
     document.getElementById('adOrderSearch')?.focus();
   } else if (t.id === 'adDirSearch') {
@@ -514,16 +508,18 @@ document.addEventListener('change', (e) => {
   if (!t) return;
   if (t.id === 'adOrderStatusFilter') {
     orderStatusFilter = t.value;
+    orderPage = 1;
     render();
   } else if (t.id === 'adOrderDateFilter') {
     orderDateFilter = t.value;
+    orderPage = 1;
     render();
   }
 });
 
 document.addEventListener('click', async (e) => {
   const el = (e.target as HTMLElement | null)?.closest(
-    '[data-ad-tab],#adRefreshBtn,#adClearOrderFilters,[data-ad-dir-role],#adAddPpBtn,#adLockDemandBtn,[data-ad-assign-batch],[data-ad-save-slot]'
+    '[data-ad-tab],#adRefreshBtn,#adClearOrderFilters,#adOrdersPrev,#adOrdersNext,[data-ad-dir-role],#adAddPpBtn,#adLockDemandBtn,[data-ad-assign-batch],[data-ad-save-slot]'
   ) as HTMLElement | null;
   if (!el) return;
 
@@ -533,10 +529,23 @@ document.addEventListener('click', async (e) => {
     render();
     return;
   }
+  if (el.id === 'adOrdersPrev') {
+    if (orderPage > 1) {
+      orderPage -= 1;
+      render();
+    }
+    return;
+  }
+  if (el.id === 'adOrdersNext') {
+    orderPage += 1;
+    render();
+    return;
+  }
   if (el.id === 'adClearOrderFilters') {
     orderSearch = '';
     orderDateFilter = '';
     orderStatusFilter = 'all';
+    orderPage = 1;
     render();
     return;
   }

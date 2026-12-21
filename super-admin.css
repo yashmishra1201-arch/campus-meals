@@ -4,9 +4,9 @@
    ========================================================= */
 .sa-login-body, .sa-body {
   margin: 0;
-  background: #F7F7F7;
-  color: #282C3F;
-  font-family: "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  background: #FFF9F4;
+  color: #171717;
+  font-family: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
   font-size: 14px;
   line-height: 1.5;
 }
