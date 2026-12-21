@@ -1,17 +1,21 @@
-import { and, desc, eq, ne, sql } from 'drizzle-orm';
+import crypto from 'node:crypto';
+import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { getDb } from '../client.js';
 import {
   auditLogs,
   contactInquiries,
   deliveryBatches,
+  deliveryEvents,
   failedHandovers,
   mealSlots,
   orders,
   pickupPoints,
+  qrPasses,
   subscriptions,
   users,
 } from '../schema.js';
 import { getIstClock, todayDateStr } from '../../server/portal-data.js';
+import { makeCorrelationId } from '../../server/qr-service.js';
 
 export const adminRepository = {
   async computeDemandSummary(mealDate: string) {
@@ -82,6 +86,9 @@ export const adminRepository = {
           target: [deliveryBatches.mealDate, deliveryBatches.restaurantId, deliveryBatches.pickupPointId],
           set: { orderIds },
         });
+      if (orderIds.length > 0) {
+        await db.update(qrPasses).set({ batchId }).where(inArray(qrPasses.orderId, orderIds));
+      }
     }
 
     return db.select().from(deliveryBatches).where(eq(deliveryBatches.mealDate, mealDate));
@@ -92,7 +99,7 @@ export const adminRepository = {
     const today = todayDateStr();
     const batches = await this.syncBatchesForDate(today);
 
-    const [allUsers, subs, allOrders, pps, slots, inqs, fhs, demandSummary] = await Promise.all([
+    const [allUsers, subs, allOrders, pps, slots, inqs, fhs, devents, demandSummary] = await Promise.all([
       db.select().from(users),
       db.select().from(subscriptions),
       db.select().from(orders).orderBy(desc(orders.createdAt)),
@@ -100,6 +107,7 @@ export const adminRepository = {
       db.select().from(mealSlots),
       db.select().from(contactInquiries).orderBy(desc(contactInquiries.createdAt)),
       db.select().from(failedHandovers).orderBy(desc(failedHandovers.timestamp)),
+      db.select().from(deliveryEvents).orderBy(desc(deliveryEvents.createdAt)).limit(100),
       this.computeDemandSummary(today),
     ]);
 
@@ -116,6 +124,7 @@ export const adminRepository = {
       batches,
       riders,
       failedHandovers: fhs,
+      deliveryEvents: devents,
       kitchenStats: {
         total: todayOrders.length,
         packed: todayOrders.filter((o) => ['packed', 'ready_for_dispatch', 'handed_over', 'delivered'].includes(o.status)).length,
@@ -177,6 +186,9 @@ export const adminRepository = {
       for (const oid of batch.order_ids || []) {
         await tx.update(orders).set({ riderId }).where(eq(orders.orderId, oid));
       }
+      if ((batch.order_ids || []).length > 0) {
+        await tx.update(qrPasses).set({ batchId }).where(inArray(qrPasses.orderId, batch.order_ids || []));
+      }
 
       await tx.insert(auditLogs).values({
         id: `aud_${Date.now()}`,
@@ -213,5 +225,52 @@ export const adminRepository = {
     const [updated] = await db.update(mealSlots).set(patch).where(eq(mealSlots.id, slotId)).returning();
     if (!updated) return null;
     return db.select().from(mealSlots);
+  },
+
+  async recordExceptionTx(params: {
+    orderId: string;
+    reason: string;
+    actor: string;
+    ip: string;
+    correlationId?: string;
+  }) {
+    const reason = params.reason.trim();
+    if (reason.length < 5) {
+      return { ok: false as const, status: 400, error: 'Exception reason must be at least 5 characters.' };
+    }
+    const db = getDb();
+    const correlationId = params.correlationId || makeCorrelationId();
+    return db.transaction(async (tx) => {
+      const [ord] = await tx.select().from(orders).where(eq(orders.orderId, params.orderId)).limit(1);
+      if (!ord) return { ok: false as const, status: 404, error: 'Order not found.' };
+
+      const eventId = `EVT-${crypto.randomUUID()}`;
+      await tx.insert(deliveryEvents).values({
+        eventId,
+        orderId: ord.orderId,
+        studentId: ord.studentId,
+        riderId: ord.riderId,
+        actorId: params.actor,
+        actorRole: 'admin',
+        pickupPointId: ord.pickupPointId,
+        mealDate: ord.mealDate,
+        slotId: ord.slotId,
+        result: 'rejected',
+        errorCode: 'OPS_EXCEPTION_LOGGED',
+        failureReason: reason,
+        correlationId,
+      });
+
+      await tx.insert(auditLogs).values({
+        id: `aud_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+        actor: params.actor,
+        action: 'OPS_DELIVERY_EXCEPTION',
+        outcome: 'success',
+        ip: params.ip,
+        detail: `Logged delivery exception for ${ord.orderId}: ${reason}`,
+      });
+
+      return { ok: true as const, status: 200, eventId, correlationId };
+    });
   },
 };

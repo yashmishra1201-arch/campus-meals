@@ -3,19 +3,24 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Campus Meals — Your campus. Your meals. Sorted.</title>
-  <link rel="stylesheet" href="/portal.css" />
+  <title>Campus Meals — Good food. Better campus nights.</title>
+  <meta name="description" content="Subscription-led campus dining with an 8:00 PM IST daily cutoff, consolidated kitchen batches, designated hostel gate pickup, and one-time QR verification." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/dist-client/public-home.css" />
   <script type="module" src="/dist-client/public-home.js"></script>
 </head>
-<body>
-  <header class="cm-nav">
+<body class="cm-ed-body">
+  <!-- Sticky Editorial Navigation -->
+  <header class="cm-nav" id="publicHeader">
     <div class="cm-nav-inner">
       <a class="cm-brand" href="/">
         <span class="cm-brand-mark">CM</span>
         <span>Campus Meals</span>
       </a>
       <nav class="cm-nav-links" aria-label="Primary navigation">
-        <a href="#how-it-works">How it works</a>
+        <a href="#how-it-works">How It Works</a>
         <a href="#featured-meals">Menu</a>
         <a href="#plans">Plans</a>
         <a href="#benefits">Benefits</a>
@@ -23,271 +28,377 @@
         <a href="/contact">Contact</a>
       </nav>
       <div class="cm-nav-actions">
-        <button type="button" id="publicMenuBtn" class="cm-btn cm-btn-outline cm-btn-sm cm-public-menu-btn" aria-controls="publicMobileNav" aria-expanded="false" aria-label="Open navigation menu">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <button type="button" id="publicMenuBtn" class="ed-btn ed-btn-outline ed-btn-sm cm-public-menu-btn" aria-controls="publicMobileNav" aria-expanded="false" aria-label="Open navigation menu">
+          <span data-cm-icon="menu" data-cm-icon-size="16"></span>
           <span>Menu</span>
         </button>
-        <a class="cm-btn cm-btn-outline cm-btn-sm" href="/login">Sign In</a>
-        <a class="cm-btn cm-btn-primary cm-btn-sm cm-btn-spring" href="/login/student">Get Started</a>
+        <a class="ed-btn ed-btn-outline ed-btn-sm" href="/login">Sign In</a>
+        <a class="ed-btn ed-btn-primary ed-btn-sm cm-btn-spring" href="/login/student">Get Started</a>
       </div>
     </div>
     <nav id="publicMobileNav" class="cm-public-mobile-nav" aria-label="Mobile navigation">
-      <a href="#how-it-works">How it works</a>
+      <a href="#how-it-works">How It Works</a>
       <a href="#featured-meals">Menu</a>
       <a href="#plans">Plans</a>
-      <a href="#benefits">Student Benefits</a>
+      <a href="#benefits">Benefits</a>
       <a href="#partners">Partners</a>
       <a href="/contact">Contact</a>
       <div class="cm-public-mobile-ctas">
-        <a class="cm-btn cm-btn-outline cm-btn-sm" href="/login">Sign In</a>
-        <a class="cm-btn cm-btn-primary cm-btn-sm" href="/login/student">Start Student Plan</a>
+        <a class="ed-btn ed-btn-outline ed-btn-sm" href="/login">Sign In</a>
+        <a class="ed-btn ed-btn-primary ed-btn-sm" href="/login/student">Get Started</a>
       </div>
     </nav>
   </header>
 
   <main>
-    <section class="cm-hero" id="heroSection">
+    <!-- Hero Experience -->
+    <section class="ed-hero" id="heroSection">
       <canvas id="heroGpuCanvas" class="cm-hero-canvas" aria-hidden="true"></canvas>
-      <div class="cm-container cm-hero-grid">
+      <div class="ed-wrap ed-hero-grid">
         <div>
-          <span class="cm-pill cm-pill-orange cm-hero-stagger">Subscription-Led Campus Dining</span>
-          <h1 class="cm-hero-stagger">Your campus. Your meals. <span>Sorted.</span></h1>
-          <p class="cm-hero-sub cm-hero-stagger">
-            Subscribe to predictable campus meal plans, skip or swap before 8:00 PM, and collect freshly batched meals at your hostel gate with a verified QR pass.
+          <span class="ed-kicker cm-hero-stagger">8:00 PM IST Cutoff · Hostel Gate Batches</span>
+          <h1 class="cm-hero-stagger">Good food.<br /><em>Better</em> campus<br />nights.</h1>
+          <p class="ed-hero-lead cm-hero-stagger">
+            Your favourite meals, thoughtfully prepared, batched and delivered to your campus pickup point. Less waiting. Better eating. More time for what matters.
           </p>
-          <div class="cm-hero-ctas cm-hero-stagger">
-            <a class="cm-btn cm-btn-primary cm-btn-spring" href="/login/student">Start Student Plan</a>
-            <a class="cm-btn cm-btn-outline cm-btn-spring" href="/login">Role Sign In</a>
+          <div class="ed-hero-actions cm-hero-ctas cm-hero-stagger">
+            <a class="ed-btn ed-btn-primary cm-btn-spring" href="#plans">Start Your Plan</a>
+            <a class="ed-btn ed-btn-outline cm-btn-spring" href="#how-it-works">Explore How It Works</a>
           </div>
-          <div class="cm-hero-stats cm-hero-stagger">
-            <div><strong>8:00 PM</strong><span>Daily skip / swap cutoff</span></div>
-            <div><strong>Batch Dispatch</strong><span>Direct to hostel gates</span></div>
-            <div><strong>QR Verified</strong><span>60-second handover</span></div>
+          <div class="ed-hero-facts cm-hero-stagger">
+            <div><strong>8:00 PM IST</strong><span>Daily skip &amp; swap cutoff</span></div>
+            <div><strong>₹139–₹149</strong><span>Approved veg meal rates</span></div>
+            <div><strong>QR Verified</strong><span>One-time hostel handover</span></div>
           </div>
+          <a class="ed-scroll-cue cm-hero-stagger" href="#problem">
+            <span>Scroll to explore</span>
+            <span data-cm-icon="arrow-right" data-cm-icon-size="14"></span>
+          </a>
         </div>
 
-        <div class="cm-hero-photo-wrap cm-hero-stagger" aria-label="Featured Indian campus meal">
-          <img class="cm-hero-photo" src="/assets/hero-meal.jpg" alt="Fresh Indian dinner bowl with rajma masala, basmati rice, paneer tikka and lachha paratha" />
-          <div class="cm-hero-float cm-hero-glass">
-            <div class="cm-visual-row">
-              <strong>Tonight's Batch · 10:00 PM</strong>
-              <span class="cm-pill cm-pill-green">Cutoff Locked</span>
-            </div>
-            <div id="publicMenuPreview" style="margin-top:8px">
-              <p style="margin:0;color:var(--cm-muted);font-size:13px">Loading active Campus Meals menu…</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section id="how-it-works" class="cm-section cm-section-soft cm-reveal-group">
-      <div class="cm-container">
-        <div class="cm-section-head">
-          <span class="cm-eyebrow">The 8 PM Batch Loop</span>
-          <h2>Engineered for campus density, not single-order surge fees</h2>
-          <p>Four deterministic steps replace unpredictable late-night delivery with reliable hostel-gate service.</p>
-        </div>
-        <div class="cm-timeline">
-          <div class="cm-timeline-step">
-            <span class="cm-step-num">01</span>
-            <h3>Subscribe &amp; Customize</h3>
-            <p>Pick a 3-day, 6-day, or Monthly plan. Swap dishes or skip any night before 8:00 PM.</p>
-          </div>
-          <div class="cm-timeline-step">
-            <span class="cm-step-num">02</span>
-            <h3>Consolidated Kitchen Prep</h3>
-            <p>Partner kitchens receive locked counts at 8:01 PM and pack meals by hostel pickup point.</p>
-          </div>
-          <div class="cm-timeline-step">
-            <span class="cm-step-num">03</span>
-            <h3>Sequenced Campus Loop</h3>
-            <p>Riders deliver sealed batches directly to designated gates like Ganga Block A and Yamuna Gate.</p>
-          </div>
-          <div class="cm-timeline-step">
-            <span class="cm-step-num">04</span>
-            <h3>QR Pass Handover</h3>
-            <p>Students show their unique meal QR; riders validate date, pickup stop, and status in real time.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section id="featured-meals" class="cm-section cm-section-menu cm-reveal-group">
-      <div class="cm-container">
-        <div class="cm-section-head">
-          <span class="cm-eyebrow">Illustrative Campus Menu</span>
-          <h2>Hot Indian meals packed for late-night study</h2>
-          <p>Balanced bowls, tandoori rolls, and comfort classics prepared in verified partner kitchens.</p>
-        </div>
-        <div id="liveCampusMenuGrid" class="cm-grid-3" style="margin-bottom:24px" hidden></div>
-        <div class="cm-photo-grid">
-          <article class="cm-photo-card">
-            <img src="/assets/hero-meal.jpg" alt="Rajma Chawal and Paneer Tikka dinner bowl" />
-            <div class="cm-photo-card-body">
+        <div class="ed-hero-stage cm-hero-stagger">
+          <div class="ed-hero-frame">
+            <img src="/assets/hero-meal.jpg" alt="Fresh Indian dinner bowl with rajma masala, basmati rice, paneer tikka and lachha paratha" />
+            <div class="cm-hero-float">
               <div class="cm-visual-row">
-                <span class="cm-pill cm-pill-green">Pure Veg</span>
-                <strong>₹129</strong>
+                <strong style="font-family:var(--ed-display);font-size:13.5px">Tonight's Published Menu</strong>
+                <span class="cm-pill cm-pill-orange">Live API</span>
               </div>
-              <h3>Rajma Chawal &amp; Mint Raita</h3>
-              <p>Slow-simmered Kashmiri rajma over steamed basmati with roasted jeera raita.</p>
-            </div>
-          </article>
-          <article class="cm-photo-card">
-            <img src="/assets/meal-paneer.jpg" alt="Paneer Tikka Masala with butter naan" />
-            <div class="cm-photo-card-body">
-              <div class="cm-visual-row">
-                <span class="cm-pill cm-pill-green">Pure Veg</span>
-                <strong>₹139</strong>
+              <div id="publicMenuPreview" style="margin-top:6px">
+                <p style="margin:0;color:var(--ed-muted);font-size:13px">Loading published Campus Meals menu…</p>
               </div>
-              <h3>Paneer Tikka Masala &amp; Naan</h3>
-              <p>Charred cottage cheese in rich tomato-cashew gravy with flaky butter naan.</p>
             </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Continuous Typographic Marquee -->
+    <div class="ed-marquee" aria-hidden="true">
+      <div class="ed-marquee-track">
+        <span>8:00 PM IST CUTOFF <em>•</em> ₹139 MONTHLY MEAL RATE <em>•</em> CONSOLIDATED KITCHEN PREP <em>•</em> HOSTEL GATE PICKUP <em>•</em> ONE-TIME QR VERIFICATION <em>•</em></span>
+        <span>8:00 PM IST CUTOFF <em>•</em> ₹139 MONTHLY MEAL RATE <em>•</em> CONSOLIDATED KITCHEN PREP <em>•</em> HOSTEL GATE PICKUP <em>•</em> ONE-TIME QR VERIFICATION <em>•</em></span>
+      </div>
+    </div>
+
+    <!-- 01 — THE CAMPUS FOOD PROBLEM -->
+    <section id="problem" class="ed-sec ed-sec-white cm-reveal-group">
+      <div class="ed-wrap">
+        <div class="ed-sec-head">
+          <span class="ed-num">01</span>
+          <div>
+            <span class="ed-kicker">The Campus Food Problem</span>
+            <h2>Late-night hunger shouldn't cost extra fees and an hour of waiting.</h2>
+            <p>Individual on-demand orders were never designed for 500 students ordering dinner on the same campus at 10 PM.</p>
+          </div>
+        </div>
+
+        <div class="ed-problem-grid">
+          <blockquote class="ed-quote-block">
+            “Students don't need another flash-sale app. They need a dependable meal routine that locks cleanly before 8 PM and lands at their hostel gate.”
+          </blockquote>
+          <div class="ed-ledger">
+            <div class="ed-ledger-row">
+              <strong>Unpredictable delivery &amp; long waits</strong>
+              <p>Single-order riders stack distant drops. Campus Meals dispatches organised hostel-gate batches.</p>
+            </div>
+            <div class="ed-ledger-row">
+              <strong>Individual delivery &amp; surge fees</strong>
+              <p>Subscription plans lock predictable rates — ₹139/meal on Monthly Pass, ₹149/meal on 5-Night &amp; 15-Day passes.</p>
+            </div>
+            <div class="ed-ledger-row">
+              <strong>Unreliable late-night availability</strong>
+              <p>Partner kitchens receive locked counts right after 8:00 PM IST, preparing exact confirmed meals.</p>
+            </div>
+            <div class="ed-ledger-row">
+              <strong>No rigid lock-in</strong>
+              <p>Heading out? Skip or swap any upcoming meal before 8:00 PM IST and keep your credits intact.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 — HOW THE DAILY BATCH WORKS -->
+    <section id="how-it-works" class="ed-sec ed-sec-dark cm-reveal-group">
+      <div class="ed-wrap">
+        <div class="ed-sec-head">
+          <span class="ed-num">02</span>
+          <div>
+            <span class="ed-kicker" style="color:var(--ed-orange)">The Campus Meals Idea · Daily Batch Loop</span>
+            <h2>Four deterministic stages every night.</h2>
+            <p>Built around the 8:00 PM IST cutoff so kitchens cook cleanly and riders deliver in dense hostel loops.</p>
+          </div>
+        </div>
+
+        <div class="ed-batch-grid">
+          <article class="cm-timeline-step">
+            <span class="ed-step-idx">STAGE 01</span>
+            <h3>Choose your meals &amp; plan</h3>
+            <p>Activate a Single-Night Trial, 5-Night, 15-Day, or Monthly Campus Pass and schedule meals with optional Egg (+₹20) or Chicken (+₹40) upgrades.</p>
           </article>
-          <article class="cm-photo-card">
-            <img src="/assets/meal-roll.jpg" alt="Chicken Tikka Kathi Roll with mint chutney" />
-            <div class="cm-photo-card-body">
-              <div class="cm-visual-row">
-                <span class="cm-pill cm-pill-red">Non-Veg</span>
-                <strong>₹149</strong>
+          <article class="cm-timeline-step">
+            <span class="ed-step-idx">STAGE 02 · 8:00 PM IST</span>
+            <h3>Consolidated kitchen counts</h3>
+            <p>At the daily 8:00 PM IST cutoff, partner kitchens receive exact locked meal totals by dish and pickup gate.</p>
+          </article>
+          <article class="cm-timeline-step">
+            <span class="ed-step-idx">STAGE 03</span>
+            <h3>Organised batch dispatch</h3>
+            <p>Meals are packed, sealed, and handed to assigned campus riders grouped by hostel pickup point.</p>
+          </article>
+          <article class="cm-timeline-step">
+            <span class="ed-step-idx">STAGE 04</span>
+            <h3>One-time QR handover</h3>
+            <p>Every meal order issues a unique 256-bit QR pass verified atomically by your rider at the gate.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 — THE MENU -->
+    <section id="featured-meals" class="ed-sec ed-sec-cream cm-reveal-group">
+      <div class="ed-wrap">
+        <div class="ed-sec-head">
+          <span class="ed-num">03</span>
+          <div>
+            <span class="ed-kicker">The Menu</span>
+            <h2>Real dishes from verified partner kitchens.</h2>
+            <p>Fetched live from Campus Meals. Standard vegetarian meal ₹149 · Monthly rate ₹139 · Egg +₹20 · Chicken +₹40.</p>
+          </div>
+        </div>
+
+        <div class="ed-menu-toolbar">
+          <div class="ed-filter-pills" role="group" aria-label="Filter menu by dietary preference">
+            <button type="button" class="ed-filter-btn active" data-menu-filter="all">All Published</button>
+            <button type="button" class="ed-filter-btn" data-menu-filter="veg">Pure Veg</button>
+            <button type="button" class="ed-filter-btn" data-menu-filter="nonveg">Non-Veg</button>
+          </div>
+          <a class="ed-btn ed-btn-primary ed-btn-sm cm-btn-spring" href="/login/student">Open Meal Discovery</a>
+        </div>
+
+        <div id="liveCampusMenuGrid" class="cm-photo-grid">
+          <div style="padding:24px;background:#fff;border-radius:16px;border:1px solid var(--ed-line)">Loading published Campus Meals menu…</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 — PICK YOUR PLAN -->
+    <section id="plans" class="ed-sec ed-sec-white cm-reveal-group">
+      <div class="ed-wrap">
+        <div class="ed-sec-head">
+          <span class="ed-num">04</span>
+          <div>
+            <span class="ed-kicker">Pick Your Plan</span>
+            <h2>Authoritative pricing, zero hidden delivery fees.</h2>
+            <p>Compare our four approved plans. Every plan includes 8:00 PM IST skip/swap flexibility and one-time QR pickup.</p>
+          </div>
+        </div>
+
+        <div id="publicPlansGrid">
+          <!-- Populated cleanly from GET /api/public/menu with authoritative Financial Memorandum fallback -->
+          <div class="ed-pricing-layout">
+            <article class="ed-plan-hero">
+              <div>
+                <span class="cm-pill cm-pill-orange">Best Long-Term Value · 30 Days</span>
+                <h3 style="font-family:var(--ed-display);font-size:28px;margin:14px 0 4px">Monthly Campus Pass</h3>
+                <div class="ed-plan-hero-price">₹3,614</div>
+                <p style="margin:0;color:#FFBE8A;font-weight:600">₹139/meal · 26 meal credits · Valid 30 days</p>
+                <p style="margin:14px 0 0;color:#C2C5D0;font-size:14.5px">Save ₹260 vs standard ₹149/meal rate. Includes pause &amp; skip before 8:00 PM IST, plus Egg +₹20 and Chicken +₹40 upgrades.</p>
               </div>
-              <h3>Chicken Tikka Kathi Roll</h3>
-              <p>Smoky tandoori chicken wrapped in whole-wheat paratha with mint chutney &amp; chaas.</p>
+              <div style="margin-top:26px">
+                <a class="ed-btn ed-btn-primary cm-btn-spring" href="/login/student">Choose Monthly Campus Pass</a>
+              </div>
+            </article>
+            <div class="ed-plan-stack">
+              <div class="ed-plan-row">
+                <div><h3>15-Day Campus Pass</h3><p>15 meal credits · Valid 15 days · 8 PM skip/swap</p></div>
+                <div><span class="ed-plan-row-price">₹2,235</span><span class="ed-plan-row-rate">₹149/meal</span></div>
+                <a class="ed-btn ed-btn-outline ed-btn-sm" href="/login/student">Choose</a>
+              </div>
+              <div class="ed-plan-row">
+                <div><h3>5-Night Weekday Pass</h3><p>5 meal credits · Valid 7 days · 8 PM skip/swap</p></div>
+                <div><span class="ed-plan-row-price">₹745</span><span class="ed-plan-row-rate">₹149/meal</span></div>
+                <a class="ed-btn ed-btn-outline ed-btn-sm" href="/login/student">Choose</a>
+              </div>
+              <div class="ed-plan-row">
+                <div><h3>Single-Night Trial</h3><p>1 meal credit · Valid 1 day · Try tonight's batch</p></div>
+                <div><span class="ed-plan-row-price">₹159</span><span class="ed-plan-row-rate">₹159/meal</span></div>
+                <a class="ed-btn ed-btn-outline ed-btn-sm" href="/login/student">Choose</a>
+              </div>
             </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05 — THE PICKUP NETWORK & BENEFITS -->
+    <section id="pickup-gates" class="ed-sec ed-sec-cream cm-reveal-group">
+      <div class="ed-wrap">
+        <div class="ed-sec-head">
+          <span class="ed-num">05</span>
+          <div>
+            <span class="ed-kicker">The Pickup Network</span>
+            <h2>Designated hostel &amp; academic pickup gates.</h2>
+            <p>Active pickup locations loaded live from Campus Operations. Switch your preferred gate anytime before 8:00 PM IST.</p>
+          </div>
+        </div>
+
+        <div id="publicPickupGrid" class="ed-network-grid">
+          <div class="ed-gate-tile"><p style="margin:0;color:var(--ed-muted)">Loading active campus pickup gates…</p></div>
+        </div>
+
+        <div id="benefits" class="ed-benefits-strip">
+          <article class="ed-benefit-item">
+            <span class="cm-pill cm-pill-orange">Predictable Rates</span>
+            <h3>₹139–₹149/meal</h3>
+            <p>No surge pricing or per-order delivery surprises inside your active subscription.</p>
+          </article>
+          <article class="ed-benefit-item">
+            <span class="cm-pill cm-pill-green">8:00 PM IST Cutoff</span>
+            <h3>Skip &amp; Protect Credits</h3>
+            <p>Skip before 8:00 PM IST to exclude tonight's meal and refund 1 credit to your plan.</p>
+          </article>
+          <article class="ed-benefit-item">
+            <span class="cm-pill cm-pill-muted">Batch Dispatch</span>
+            <h3>Direct Hostel Drops</h3>
+            <p>Riders deliver sealed batches straight to designated campus gates.</p>
+          </article>
+          <article class="ed-benefit-item">
+            <span class="cm-pill cm-pill-orange">QR Security</span>
+            <h3>One-Time Verification</h3>
+            <p>Each scheduled order receives a dedicated 256-bit QR pass verified on handover.</p>
           </article>
         </div>
       </div>
     </section>
 
-    <section id="plans" class="cm-section cm-section-plans cm-reveal-group">
-      <div class="cm-container">
-        <div class="cm-section-head">
-          <span class="cm-eyebrow">Subscription Plans</span>
-          <h2>Predictable pricing, zero delivery surprises</h2>
-          <p>Pause when travelling home, skip before 8 PM, and keep unused credits in your plan.</p>
-        </div>
-        <div id="publicPlansGrid" class="cm-grid-3">
-          <div class="cm-card"><h3>3-Day Trial Pass</h3><p>₹369 · 3 meals (₹123/meal)</p></div>
-          <div class="cm-card"><h3>6-Day Week Pass</h3><p>₹714 · 6 meals (₹119/meal)</p></div>
-          <div class="cm-card"><h3>Monthly Campus Pass</h3><p>₹2,990 · 26 meals (₹115/meal)</p></div>
-        </div>
-      </div>
-    </section>
-
-    <section id="pickup-gates" class="cm-section cm-section-pickups cm-reveal-group">
-      <div class="cm-container">
-        <div class="cm-section-head">
-          <span class="cm-eyebrow">Campus Pickup Network</span>
-          <h2>Designated hostel pickup gates</h2>
-          <p>No highway waiting. Collect at your hostel block in under a minute.</p>
-        </div>
-        <div id="publicPickupGrid" class="cm-grid-3"></div>
-      </div>
-    </section>
-
-    <section id="benefits" class="cm-section cm-section-benefits cm-reveal-group">
-      <div class="cm-container">
-        <div class="cm-section-head">
-          <span class="cm-eyebrow">Student Benefits</span>
-          <h2>Built around hostel schedules and student budgets</h2>
-          <p>Predictable meal pricing with full control before the 8:00 PM kitchen lock.</p>
-        </div>
-        <div class="cm-grid-4">
-          <article class="cm-card">
-            <span class="cm-pill cm-pill-orange">8:00 PM Cutoff</span>
-            <h3 style="margin-top:10px">Skip &amp; Protect Credits</h3>
-            <p>Heading out or eating elsewhere? Skip before 8:00 PM and keep your meal credit intact.</p>
-          </article>
-          <article class="cm-card">
-            <span class="cm-pill cm-pill-green">Hostel Gate Pickup</span>
-            <h3 style="margin-top:10px">Zero Main-Gate Walks</h3>
-            <p>Batches arrive directly at designated hostel gates like Ganga Block A and Yamuna Wing.</p>
-          </article>
-          <article class="cm-card">
-            <span class="cm-pill cm-pill-muted">Zero Surge</span>
-            <h3 style="margin-top:10px">Flat Per-Meal Rates</h3>
-            <p>No rain surge or per-order delivery fees—plans lock in predictable ₹115–₹123/meal pricing.</p>
-          </article>
-          <article class="cm-card">
-            <span class="cm-pill cm-pill-orange">QR Verified</span>
-            <h3 style="margin-top:10px">60-Second Handover</h3>
-            <p>Show your single-use QR pass at the pickup stop for instant, verified collection.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section id="partners" class="cm-section cm-section-partners cm-reveal-group">
-      <div class="cm-container cm-split-feature">
+    <!-- 06 — FOR OUR PARTNERS -->
+    <section id="partners" class="ed-sec ed-sec-white cm-reveal-group">
+      <div class="ed-wrap cm-split-feature">
         <div class="cm-split-media">
-          <img src="/assets/kitchen-batch.jpg" alt="Partner kitchen preparing sealed meal boxes for batch dispatch" />
+          <img src="/assets/kitchen-batch.jpg" loading="lazy" alt="Partner kitchen preparing sealed meal boxes for campus batch dispatch" />
         </div>
-        <div class="cm-split-copy">
-          <span class="cm-eyebrow">For Kitchens &amp; Campus Riders</span>
-          <h2>Consolidated batches mean higher margins and faster drops</h2>
-          <p>Partner kitchens cook confirmed counts without idle inventory, and riders complete 4–6 hostel drops in one dense loop. New partners can be discovered and onboarded via Swiggy MCP.</p>
-          <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:20px">
-            <a class="cm-btn cm-btn-primary cm-btn-spring" href="/login/restaurant">Restaurant Portal</a>
-            <a class="cm-btn cm-btn-outline cm-btn-spring" href="/login/rider">Rider Portal</a>
-            <a class="cm-btn cm-btn-ghost" href="/contact">Partner Inquiry</a>
+        <div>
+          <div class="ed-sec-head" style="margin-bottom:20px">
+            <span class="ed-num">06</span>
+            <div>
+              <span class="ed-kicker">For Our Partners</span>
+              <h2>Built for high-throughput kitchens and campus riders.</h2>
+              <p>Kitchens cook locked 8:00 PM IST batch counts without idle inventory, and riders complete dense hostel loops with atomic QR verification.</p>
+            </div>
+          </div>
+          <div style="display:flex;gap:12px;flex-wrap:wrap">
+            <a class="ed-btn ed-btn-primary cm-btn-spring" href="/login/restaurant">Restaurant Portal</a>
+            <a class="ed-btn ed-btn-dark cm-btn-spring" href="/login/rider">Rider Portal</a>
+            <a class="ed-btn ed-btn-outline" href="/contact">Partner Inquiry</a>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="faq" class="cm-section cm-section-faq cm-reveal-group">
-      <div class="cm-container">
-        <div class="cm-section-head">
-          <span class="cm-eyebrow">FAQ</span>
-          <h2>Common questions</h2>
+    <!-- 07 — FAQ & FINAL CTA -->
+    <section id="faq" class="ed-sec ed-sec-cream cm-reveal-group">
+      <div class="ed-wrap">
+        <div class="ed-sec-head">
+          <span class="ed-num">07</span>
+          <div>
+            <span class="ed-kicker">Questions &amp; Answers</span>
+            <h2>Everything you need to know before your first batch.</h2>
+          </div>
         </div>
         <details class="cm-faq-item" open>
           <summary>How is Campus Meals different from on-demand delivery?</summary>
-          <p>Campus Meals is subscription-led and batch-operated. Confirmed meals lock at 8:00 PM so kitchens prepare exact quantities and riders deliver in dense hostel loops.</p>
+          <p>Campus Meals is subscription-led and batch-operated. Confirmed orders lock at 8:00 PM IST so partner kitchens prepare exact quantities and riders deliver in organised hostel loops.</p>
         </details>
         <details class="cm-faq-item">
-          <summary>What happens if I skip before 8:00 PM?</summary>
-          <p>Your meal is excluded from tonight's kitchen prep manifest and your meal credit remains intact.</p>
+          <summary>How do subscriptions work?</summary>
+          <p>Top up your closed-loop campus wallet and activate a Single-Night Trial (₹159, 1 meal), 5-Night Weekday Pass (₹745, 5 meals), 15-Day Campus Pass (₹2,235, 15 meals), or Monthly Campus Pass (₹3,614, 26 meals). Each scheduled meal deducts 1 credit.</p>
         </details>
         <details class="cm-faq-item">
-          <summary>How does QR pickup verification work?</summary>
-          <p>Each meal generates a unique server-signed QR token bound to your order ID, date, and pickup gate. Riders validate it against the backend on handover.</p>
+          <summary>What happens when I skip a meal?</summary>
+          <p>If you skip before the 8:00 PM IST cutoff for that meal date, the order is excluded from kitchen prep, its active QR pass is revoked, and 1 meal credit is refunded to your active subscription.</p>
         </details>
+        <details class="cm-faq-item">
+          <summary>What is the daily cutoff?</summary>
+          <p>The daily skip, swap, and pickup-gate change cutoff is 8:00 PM IST (Asia/Kolkata). After 8:00 PM IST, tonight's orders are locked for kitchen preparation and batch dispatch.</p>
+        </details>
+        <details class="cm-faq-item">
+          <summary>How does QR verification work?</summary>
+          <p>Every individual meal order generates a cryptographically random, one-time QR pass bound to that order, date, and pickup point. Your assigned rider scans it at handover to verify and mark the meal delivered atomically.</p>
+        </details>
+        <details class="cm-faq-item">
+          <summary>How do I change my pickup point?</summary>
+          <p>Select your preferred hostel gate in the Student Portal's Meal Discovery view or sidebar pickup selector. Changes apply immediately to your profile and all unlocked upcoming meals.</p>
+        </details>
+        <details class="cm-faq-item">
+          <summary>Where do I collect my meal?</summary>
+          <p>Collect directly at the designated campus pickup gate shown on your Student Dashboard and Pickup QR Pass.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="ed-closing">
+      <div class="ed-wrap">
+        <h2>Make your next campus meal a better one.</h2>
+        <p>Start with a Single-Night Trial at ₹159 or lock ₹139/meal on the Monthly Campus Pass.</p>
+        <a class="ed-btn ed-btn-primary cm-btn-spring" href="/login/student">Get Started</a>
       </div>
     </section>
   </main>
 
   <footer class="cm-footer">
-    <div class="cm-container">
+    <div class="ed-wrap">
       <div class="cm-footer-grid">
         <div>
           <div class="cm-brand" style="color:#fff;margin-bottom:10px">
             <span class="cm-brand-mark">CM</span>
             <span>Campus Meals</span>
           </div>
-          <p style="color:#A9ABB2;font-size:13px;margin:0">Subscription-led, batch-operated campus dining with QR-verified pickup.</p>
+          <p style="color:#A9ABB2;font-size:13.5px;margin:0">Subscription-led, batch-operated campus dining with one-time QR pickup.</p>
         </div>
         <div>
           <h4>Role Portals</h4>
           <a href="/login/student">Student Portal</a>
-          <a href="/login/restaurant">Restaurant Kitchen</a>
-          <a href="/login/rider">Rider App</a>
-          <a href="/login/admin">Operations Admin</a>
+          <a href="/login/rider">Rider Portal</a>
+          <a href="/login/restaurant">Restaurant Portal</a>
+          <a href="/login/admin">Admin Portal</a>
         </div>
         <div>
           <h4>Platform</h4>
-          <a href="/contact">Contact &amp; Partnerships</a>
+          <a href="/contact">Contact &amp; Support</a>
           <a href="/super-admin/login">Super Admin Console</a>
         </div>
         <div>
-          <h4>Support</h4>
-          <a href="/contact">Campus Helpdesk</a>
+          <h4>Explore</h4>
+          <a href="#featured-meals">Today's Menu</a>
+          <a href="#plans">Subscription Plans</a>
           <a href="#faq">FAQ</a>
         </div>
       </div>
       <div class="cm-footer-bottom">
         <span>© 2026 Campus Meals. All rights reserved.</span>
-        <span>Swiggy MCP integration used strictly for partner discovery &amp; menu sync.</span>
+        <span>Daily cutoff: 8:00 PM IST · Partner discovery powered by Swiggy MCP.</span>
       </div>
     </div>
   </footer>

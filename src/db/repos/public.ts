@@ -1,40 +1,63 @@
 import { and, eq } from 'drizzle-orm';
+import { deduplicateCampusDishes } from '../../server/campus-menu.js';
+import { computePlanSavingsVsStandard } from '../../server/pricing-engine.js';
 import { getDb } from '../client.js';
 import { campusMenuItems, contactInquiries, mealSlots, pickupPoints } from '../schema.js';
+import { pricingRepository } from './pricing.js';
 
 export const publicRepository = {
   async getPublicMenu() {
     const db = getDb();
-    const [published, pps, slots] = await Promise.all([
+    const [published, pps, slots, pricing] = await Promise.all([
       db
         .select()
         .from(campusMenuItems)
         .where(and(eq(campusMenuItems.enabled, true), eq(campusMenuItems.published, true))),
       db.select().from(pickupPoints).where(eq(pickupPoints.active, true)),
       db.select().from(mealSlots).where(eq(mealSlots.active, true)),
+      pricingRepository.getActiveConfig(),
     ]);
 
-    const menu = published.map((d) => ({
-      id: d.campusMenuId,
-      name: d.name,
-      description: d.description || 'Approved Campus Meals dish',
-      isVeg: d.isVeg,
-      priceInr: Number(d.campusPriceInr),
-      slotId: 'SLOT-2200',
-      restaurantId: d.swiggyRestaurantId,
-      restaurantName: d.restaurantName,
-      imageUrl: d.imageUrl ?? undefined,
-    }));
+    const menu = deduplicateCampusDishes(
+      published.map((d) => ({
+        id: d.campusMenuId,
+        name: d.name,
+        description: d.description || 'Approved Campus Meals dish',
+        isVeg: d.isVeg,
+        priceInr: Number(d.campusPriceInr),
+        slotId: 'SLOT-2200',
+        restaurantId: d.swiggyRestaurantId,
+        restaurantName: d.restaurantName,
+        imageUrl: d.imageUrl ?? undefined,
+      }))
+    );
+
+    const plans = Object.values(pricing.plans).map((p) => {
+      const sav = computePlanSavingsVsStandard(p, pricing.standardMealInr);
+      return {
+        id: p.id,
+        name: p.name,
+        meals: p.meals,
+        days: p.days,
+        priceInr: p.priceInr,
+        perMealInr: p.perMealInr,
+        badge: p.badge,
+        savingsInr: sav.savingsInr,
+      };
+    });
 
     return {
       menu,
       pickupPoints: pps,
       mealSlots: slots,
-      plans: [
-        { id: '3-day', name: '3-Day Trial Pass', meals: 3, priceInr: 369, perMealInr: 123 },
-        { id: '6-day', name: '6-Day Week Pass', meals: 6, priceInr: 714, perMealInr: 119 },
-        { id: 'monthly', name: 'Monthly Campus Pass', meals: 26, priceInr: 2990, perMealInr: 115 },
-      ],
+      plans,
+      pricing: {
+        version: pricing.version,
+        standardMealInr: pricing.standardMealInr,
+        singleNightTrialInr: pricing.singleNightTrialInr,
+        monthlyMealRateInr: pricing.monthlyMealRateInr,
+        addons: pricing.addons,
+      },
     };
   },
 

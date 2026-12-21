@@ -376,8 +376,21 @@ async function submitLogin(): Promise<void> {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ identifier, password, expectedRole: selectedRole }),
     });
-    const data = (await res.json().catch(() => ({}))) as { error?: string; user?: { role: PortalRole } };
-    if (!res.ok || !data.user) {
+    const data = (await res.json().catch(() => ({}))) as {
+      error?: string;
+      role?: string;
+      redirectTo?: string;
+      user?: { role: PortalRole };
+    };
+    if (!res.ok) {
+      showError(data.error || 'Authentication failed. Please check your credentials.');
+      return;
+    }
+    if (data.role === 'super_admin' && data.redirectTo) {
+      window.location.href = data.redirectTo;
+      return;
+    }
+    if (!data.user) {
       showError(data.error || 'Authentication failed. Please check your credentials.');
       return;
     }

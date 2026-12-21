@@ -1,6 +1,8 @@
 import { escHtml } from './ui/a11y.js';
+import { AlertCircle, CheckCircle2, iconHtml, Package, QrCode, RefreshCw, ShieldCheck, Truck } from './ui/icons.js';
 import { initPortalShell } from './ui/portal-shell.js';
-import { animatePanelEnter, bindSpringButtons } from './visual/motion-system.js';
+import { startCameraQrScanner, type CameraQrSession, type QrScannerStatus } from './ui/qr-scanner.js';
+import { animatePanelEnter, animateSidebarEntrance, bindSpringButtons } from './visual/motion-system.js';
 import {
   renderEmptyState,
   renderErrorState,
@@ -34,6 +36,21 @@ interface RiderBatch {
   completedAt?: string;
 }
 
+interface RiderFinancials {
+  riderId: string;
+  pricingVersion: number;
+  completedDeliveries: number;
+  pendingDeliveries: number;
+  assignedBatches: number;
+  payoutPerDeliveryInr: number;
+  totalEarningsInr: number;
+  pendingSettlementInr: number;
+  completedSettlementInr: number;
+  completionRatePct: number;
+  earningsByDay: Array<{ date: string; deliveries: number; earningsInr: number }>;
+  earningsByMonth: Array<{ month: string; deliveries: number; earningsInr: number }>;
+}
+
 interface RiderDashboardData {
   profile: { id: string; name: string; email: string; zone?: string };
   availability: 'online' | 'offline';
@@ -43,17 +60,53 @@ interface RiderDashboardData {
   batches?: RiderBatch[];
   pendingDeliveries: RiderOrder[];
   completedDeliveries: RiderOrder[];
+  recentEvents?: Array<{
+    eventId: string;
+    orderId?: string | null;
+    result: string;
+    errorCode?: string | null;
+    failureReason?: string | null;
+    createdAt: string;
+  }>;
+  financials?: RiderFinancials;
 }
 
 type QrOutcome = 'none' | 'success' | 'already_redeemed' | 'error';
 
-let tab: 'route' | 'completed' = 'route';
+let tab: 'route' | 'earnings' | 'completed' = 'route';
 let data: RiderDashboardData | null = null;
 let selectedStopId = '';
 let qrResultMsg = '';
 let qrOutcome: QrOutcome = 'none';
-let activeCameraStream: MediaStream | null = null;
-let activeScanTimer: number | null = null;
+let lastVerifiedOrder: RiderOrder | null = null;
+let lookupOrderResult: RiderOrder | null = null;
+let lookupErrorMsg = '';
+let scanInFlight = false;
+let scannerStatus: QrScannerStatus = 'idle';
+let scannerStatusText = '';
+let activeCameraSession: CameraQrSession | null = null;
+
+const SCANNER_STATE_LABELS: Record<QrScannerStatus, string> = {
+  idle: '',
+  camera_starting: 'Camera starting…',
+  point_at_qr: 'Point at QR code',
+  verifying: 'Verifying…',
+  delivery_verified: 'Delivery verified',
+  invalid_qr: 'Invalid QR',
+  already_redeemed: 'Already redeemed',
+  camera_unavailable: 'Camera unavailable',
+};
+
+function setScannerState(status: QrScannerStatus, message?: string): void {
+  scannerStatus = status;
+  scannerStatusText = message || SCANNER_STATE_LABELS[status] || '';
+  const badge = document.getElementById('rdScannerStatus');
+  if (badge) {
+    badge.textContent = scannerStatusText;
+    badge.dataset.state = status;
+    badge.hidden = status === 'idle';
+  }
+}
 
 function toast(msg: string, type: 'success' | 'error' | 'info' = 'success'): void {
   showToast(document.getElementById('rdToast'), msg, type);
@@ -63,20 +116,16 @@ const shell = initPortalShell({
   navButtonSelector: '[data-rd-tab]',
   tabAttribute: 'data-rd-tab',
   onSelectTab: (next) => {
-    tab = next as 'route' | 'completed';
+    tab = next as 'route' | 'earnings' | 'completed';
     if (tab !== 'route') stopCamera();
     render();
   },
 });
 
 function stopCamera(): void {
-  if (activeScanTimer !== null) {
-    window.clearInterval(activeScanTimer);
-    activeScanTimer = null;
-  }
-  if (activeCameraStream) {
-    activeCameraStream.getTracks().forEach((t) => t.stop());
-    activeCameraStream = null;
+  if (activeCameraSession) {
+    activeCameraSession.stop();
+    activeCameraSession = null;
   }
   const video = document.getElementById('rdCameraVideo') as HTMLVideoElement | null;
   const stopBtn = document.getElementById('rdStopCameraBtn') as HTMLButtonElement | null;
@@ -86,6 +135,12 @@ function stopCamera(): void {
   }
   if (stopBtn) stopBtn.hidden = true;
 }
+
+window.addEventListener('pagehide', stopCamera);
+window.addEventListener('beforeunload', stopCamera);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopCamera();
+});
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) } });
@@ -117,6 +172,19 @@ async function loadDashboard(): Promise<void> {
       availBtn.textContent = data.availability === 'online' ? 'Online' : 'Offline';
       availBtn.className = `cm-btn cm-btn-sm ${data.availability === 'online' ? 'cm-btn-primary' : 'cm-btn-outline'}`;
     }
+    const avatar = document.getElementById('rdSideAvatar');
+    const nameEl = document.getElementById('rdSideName');
+    const zoneEl = document.getElementById('rdSideZone');
+    const statusEl = document.getElementById('rdSideStatus');
+    const dotEl = document.getElementById('rdSideDot');
+    if (avatar) {
+      avatar.textContent = data.profile.name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase() || '').join('') || 'RD';
+    }
+    if (nameEl) nameEl.textContent = data.profile.name;
+    if (zoneEl) zoneEl.textContent = data.profile.zone || 'Campus Loop';
+    if (statusEl) statusEl.textContent = data.availability === 'online' ? 'Online · Receiving' : 'Offline · Paused';
+    if (dotEl) dotEl.style.background = data.availability === 'online' ? '#16845B' : '#D99124';
+    animateSidebarEntrance(document.getElementById('portalSidebar'));
     render();
   } catch (err) {
     const msg = (err as Error).message || 'Failed to load Rider Portal.';
@@ -172,6 +240,58 @@ function render(): void {
     });
   }
 
+  if (tab === 'earnings') {
+    const f = data.financials;
+    canvas.innerHTML = !f
+      ? renderEmptyState('Earnings data unavailable', 'Refresh your rider dashboard to load delivery payout metrics.')
+      : `<div class="cm-grid-4">
+          <div class="cm-card">
+            <span class="cm-eyebrow">Completed Deliveries</span>
+            <h3 class="cm-kpi-value">${f.completedDeliveries}</h3>
+            <p>${f.pendingDeliveries} pending · ${f.completionRatePct}% completion</p>
+          </div>
+          <div class="cm-card">
+            <span class="cm-eyebrow">Assigned Batches</span>
+            <h3 class="cm-kpi-value">${f.assignedBatches}</h3>
+            <p>Payout rate: ₹${f.payoutPerDeliveryInr}/delivery</p>
+          </div>
+          <div class="cm-card">
+            <span class="cm-eyebrow">Completed Settlement</span>
+            <h3 class="cm-kpi-value" style="color:var(--cm-green)">₹${f.completedSettlementInr.toLocaleString('en-IN')}</h3>
+            <p>Actual QR-verified earnings</p>
+          </div>
+          <div class="cm-card">
+            <span class="cm-eyebrow">Pending Settlement</span>
+            <h3 class="cm-kpi-value">₹${f.pendingSettlementInr.toLocaleString('en-IN')}</h3>
+            <p>Upon handover verification</p>
+          </div>
+        </div>
+
+        <div class="cm-grid-2">
+          <section class="cm-card" aria-label="Earnings by day">
+            <h3 style="margin:0 0 12px">Earnings by Day</h3>
+            ${
+              f.earningsByDay.length === 0
+                ? renderEmptyState('No completed deliveries yet', 'Verified QR handovers will accumulate daily earnings here.')
+                : `<div class="cm-table-wrap"><table class="cm-table"><thead><tr><th>Date</th><th>Deliveries</th><th>Earnings</th></tr></thead><tbody>
+                    ${f.earningsByDay.map((d) => `<tr><td>${escHtml(d.date)}</td><td>${d.deliveries}</td><td><strong>₹${d.earningsInr.toFixed(2)}</strong></td></tr>`).join('')}
+                  </tbody></table></div>`
+            }
+          </section>
+          <section class="cm-card" aria-label="Earnings by month">
+            <h3 style="margin:0 0 12px">Earnings by Month</h3>
+            ${
+              f.earningsByMonth.length === 0
+                ? renderEmptyState('No monthly earnings yet', 'Monthly delivery payout totals appear once handovers are verified.')
+                : `<div class="cm-table-wrap"><table class="cm-table"><thead><tr><th>Month</th><th>Deliveries</th><th>Earnings</th></tr></thead><tbody>
+                    ${f.earningsByMonth.map((m) => `<tr><td>${escHtml(m.month)}</td><td>${m.deliveries}</td><td><strong>₹${m.earningsInr.toFixed(2)}</strong></td></tr>`).join('')}
+                  </tbody></table></div>`
+            }
+          </section>
+        </div>`;
+    return;
+  }
+
   if (tab === 'completed') {
     canvas.innerHTML = `<div class="cm-card">
       <div class="cm-visual-row" style="margin-bottom:12px">
@@ -225,24 +345,33 @@ function render(): void {
         <span class="cm-pill ${data.availability === 'online' ? 'cm-pill-green' : 'cm-pill-amber'}">
           ${data.availability === 'online' ? 'Receiving Batches' : 'Shift Paused'}
         </span>
-        <button type="button" class="cm-btn cm-btn-outline cm-btn-sm" id="rdRefreshBtn">Refresh Route</button>
+        <button type="button" class="cm-btn cm-btn-outline cm-btn-sm cm-btn-spring" id="rdRefreshBtn">${iconHtml(RefreshCw, { size: 14 })}<span>Refresh Route</span></button>
       </div>
     </section>
 
     <div class="cm-grid-3">
       <div class="cm-card">
-        <span class="cm-eyebrow">Pending Pickups</span>
-        <h3>${batches.filter((b) => b.status === 'assigned').length}</h3>
+        <div class="cm-kpi-head">
+          <span class="cm-eyebrow">Pending Pickups</span>
+          <span class="cm-kpi-icon">${iconHtml(Truck, { size: 16 })}</span>
+        </div>
+        <h3 class="cm-kpi-value">${batches.filter((b) => b.status === 'assigned').length}</h3>
         <p>Batches awaiting kitchen pickup</p>
       </div>
       <div class="cm-card">
-        <span class="cm-eyebrow">Pending Handovers</span>
-        <h3>${data.pendingDeliveries.length}</h3>
+        <div class="cm-kpi-head">
+          <span class="cm-eyebrow">Pending Handovers</span>
+          <span class="cm-kpi-icon amber">${iconHtml(Package, { size: 16 })}</span>
+        </div>
+        <h3 class="cm-kpi-value">${data.pendingDeliveries.length}</h3>
         <p>Students waiting at ${data.pickupPoints.length} stops</p>
       </div>
       <div class="cm-card">
-        <span class="cm-eyebrow">Completed Today</span>
-        <h3>${data.completedDeliveries.length}</h3>
+        <div class="cm-kpi-head">
+          <span class="cm-eyebrow">Completed Today</span>
+          <span class="cm-kpi-icon green">${iconHtml(CheckCircle2, { size: 16 })}</span>
+        </div>
+        <h3 class="cm-kpi-value">${data.completedDeliveries.length}</h3>
         <p>QR-verified deliveries</p>
       </div>
     </div>
@@ -283,11 +412,14 @@ function render(): void {
     </section>
 
     <section class="cm-card cm-qr-panel" aria-label="QR handover scanner">
-      <h3 style="margin:0 0 6px">Backend-Validated QR Handover</h3>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px">
+        <h3 style="margin:0;display:flex;align-items:center;gap:8px">${iconHtml(QrCode, { size: 18 })}<span>Backend-Validated QR Handover</span></h3>
+        <span id="rdScannerStatus" class="cm-pill ${scannerStatus === 'delivery_verified' ? 'cm-pill-green' : scannerStatus === 'invalid_qr' || scannerStatus === 'already_redeemed' || scannerStatus === 'camera_unavailable' ? 'cm-pill-red' : 'cm-pill-orange'}" data-state="${escHtml(scannerStatus)}" ${scannerStatus === 'idle' ? 'hidden' : ''}>${escHtml(scannerStatusText)}</span>
+      </div>
       <p style="margin:0 0 14px;color:var(--cm-muted);font-size:13.5px">
-        Select your current hostel stop and scan or enter the student's QR token. Invalid, already-redeemed, cancelled, wrong-date, or wrong-stop passes are rejected atomically.
+        Select your current hostel stop and open the camera scanner to automatically decode and verify the student's one-time QR pass.
       </p>
-      ${qrResultMsg ? `<div class="${qrBannerClass}" role="alert">${escHtml(qrResultMsg)}</div>` : ''}
+      ${qrResultMsg ? `<div class="${qrBannerClass}" role="alert" style="display:flex;align-items:center;gap:8px">${iconHtml(qrOutcome === 'success' ? ShieldCheck : AlertCircle, { size: 17 })}<span>${escHtml(qrResultMsg)}</span></div>` : ''}
       <div class="cm-qr-controls">
         <label class="cm-field" for="rdStopSelect" style="margin:0">
           <span>Current Pickup Stop</span>
@@ -297,17 +429,41 @@ function render(): void {
               .join('')}
           </select>
         </label>
+        <div class="cm-qr-btns" style="align-self:end">
+          <button type="button" class="cm-btn cm-btn-primary" id="rdCameraBtn">${iconHtml(QrCode, { size: 16 })}<span>Scan QR with Camera</span></button>
+          <button type="button" class="cm-btn cm-btn-danger" id="rdStopCameraBtn" hidden>Close Camera</button>
+        </div>
         <label class="cm-field" for="rdQrInput" style="margin:0">
-          <span>Student QR Token</span>
-          <input id="rdQrInput" class="cm-input" placeholder="CMK-YYYYMMDD-ORD-..." autocomplete="off" />
+          <span>Manual Token Fallback</span>
+          <input id="rdQrInput" class="cm-input" placeholder="CMK1.…" autocomplete="off" />
         </label>
-        <div class="cm-qr-btns">
-          <button type="button" class="cm-btn cm-btn-primary" id="rdVerifyBtn">Verify &amp; Handover</button>
-          <button type="button" class="cm-btn cm-btn-outline" id="rdCameraBtn">Camera Scan</button>
-          <button type="button" class="cm-btn cm-btn-danger" id="rdStopCameraBtn" hidden>Stop Camera</button>
+        <div class="cm-qr-btns" style="align-self:end">
+          <button type="button" class="cm-btn cm-btn-outline" id="rdVerifyBtn">Verify Token</button>
         </div>
       </div>
-      <video id="rdCameraVideo" style="display:none;width:100%;max-width:340px;margin-top:12px;border-radius:12px;border:1px solid var(--cm-border)" playsinline muted></video>
+      <video id="rdCameraVideo" style="display:none;width:100%;max-width:360px;margin-top:12px;border-radius:12px;border:1px solid var(--cm-border);background:#000" playsinline muted></video>
+      ${
+        lastVerifiedOrder && qrOutcome === 'success'
+          ? `<div style="margin-top:12px;padding:12px 14px;border-radius:12px;background:#ECFDF5;border:1px solid #A7F3D0;font-size:13px">
+               <strong>Verified Order Details:</strong> ${escHtml(lastVerifiedOrder.orderId)} · ${escHtml(lastVerifiedOrder.studentName)} · ${escHtml(lastVerifiedOrder.dishName)} · ${escHtml(lastVerifiedOrder.pickupPointName)}
+             </div>`
+          : ''
+      }
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--cm-border);display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+        <label class="cm-field" for="rdLookupOrderInput" style="margin:0;flex:1 1 200px">
+          <span>Authorized Manual Order Lookup (Audited)</span>
+          <input id="rdLookupOrderInput" class="cm-input" placeholder="ORD-…" autocomplete="off" />
+        </label>
+        <button type="button" class="cm-btn cm-btn-outline cm-btn-sm" id="rdLookupBtn">Lookup Order</button>
+      </div>
+      ${lookupErrorMsg ? `<p style="margin:8px 0 0;color:var(--cm-red);font-size:12.5px">${escHtml(lookupErrorMsg)}</p>` : ''}
+      ${
+        lookupOrderResult
+          ? `<div style="margin-top:8px;padding:10px 12px;border-radius:10px;background:#FFF9F3;border:1px solid var(--cm-border);font-size:12.5px">
+               <strong>${escHtml(lookupOrderResult.orderId)}</strong> · ${escHtml(lookupOrderResult.studentName)} · ${escHtml(lookupOrderResult.dishName)} · ${escHtml(lookupOrderResult.pickupPointName)} · <span class="cm-pill cm-pill-muted">${escHtml(lookupOrderResult.status)}</span>
+             </div>`
+          : ''
+      }
     </section>
 
     <section class="cm-card" aria-label="Pending batch deliveries">
@@ -368,7 +524,7 @@ document.addEventListener('change', (e) => {
 
 document.addEventListener('click', async (e) => {
   const el = (e.target as HTMLElement | null)?.closest(
-    '[data-rd-tab],[data-rd-batch-status],#rdVerifyBtn,#rdCameraBtn,#rdStopCameraBtn,#rdRefreshBtn'
+    '[data-rd-tab],[data-rd-batch-status],#rdVerifyBtn,#rdLookupBtn,#rdCameraBtn,#rdStopCameraBtn,#rdRefreshBtn'
   ) as HTMLElement | null;
   if (!el) return;
 
@@ -379,6 +535,7 @@ document.addEventListener('click', async (e) => {
 
   if (el.id === 'rdStopCameraBtn') {
     stopCamera();
+    setScannerState('idle');
     toast('Camera closed.', 'info');
     return;
   }
@@ -406,47 +563,51 @@ document.addEventListener('click', async (e) => {
   if (el.id === 'rdCameraBtn') {
     const video = document.getElementById('rdCameraVideo') as HTMLVideoElement | null;
     const stopBtn = document.getElementById('rdStopCameraBtn') as HTMLButtonElement | null;
-    if (!video || !navigator.mediaDevices?.getUserMedia) {
-      toast('Camera API unavailable; use manual QR token entry.', 'error');
-      return;
-    }
+    if (!video) return;
     stopCamera();
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-      activeCameraStream = stream;
-      video.srcObject = stream;
-      video.style.display = 'block';
       if (stopBtn) stopBtn.hidden = false;
-      await video.play();
-
-      const BD = (
-        window as unknown as {
-          BarcodeDetector?: new (opts: { formats: string[] }) => {
-            detect: (v: HTMLVideoElement) => Promise<Array<{ rawValue: string }>>;
-          };
-        }
-      ).BarcodeDetector;
-      if (!BD) {
-        toast('Camera opened; auto-decode unsupported in this browser — enter token manually or click Stop Camera.', 'info');
-        return;
-      }
-      const detector = new BD({ formats: ['qr_code'] });
-      activeScanTimer = window.setInterval(async () => {
-        if (!activeCameraStream || video.style.display === 'none') {
-          stopCamera();
-          return;
-        }
-        const codes = await detector.detect(video).catch(() => []);
-        if (codes.length > 0 && codes[0].rawValue) {
-          stopCamera();
+      activeCameraSession = await startCameraQrScanner({
+        video,
+        onState: (st, msg) => setScannerState(st, msg),
+        onToken: async (decodedToken) => {
+          activeCameraSession = null;
+          if (stopBtn) stopBtn.hidden = true;
           const input = document.getElementById('rdQrInput') as HTMLInputElement | null;
-          if (input) input.value = codes[0].rawValue;
-          document.getElementById('rdVerifyBtn')?.click();
-        }
-      }, 450);
+          if (input) input.value = decodedToken;
+          await submitQrVerification(decodedToken, document.getElementById('rdVerifyBtn') as HTMLButtonElement | null);
+        },
+      });
     } catch {
       stopCamera();
-      toast('Camera permission denied; use manual QR token entry.', 'error');
+      setScannerState('camera_unavailable', 'Camera unavailable — use manual token entry.');
+      toast('Camera unavailable; use manual QR token entry.', 'error');
+    }
+    return;
+  }
+
+  if (el.id === 'rdLookupBtn') {
+    const input = document.getElementById('rdLookupOrderInput') as HTMLInputElement | null;
+    const orderId = input?.value.trim() || '';
+    if (!orderId) {
+      lookupErrorMsg = 'Enter an Order ID to look up.';
+      lookupOrderResult = null;
+      render();
+      return;
+    }
+    const btn = el instanceof HTMLButtonElement ? el : null;
+    try {
+      await withButtonLoading(btn, 'Looking up…', async () => {
+        const res = await fetchJson<{ order: RiderOrder }>(`/api/rider/orders/lookup?orderId=${encodeURIComponent(orderId)}`);
+        lookupOrderResult = res.order;
+        lookupErrorMsg = '';
+        render();
+      });
+    } catch (err) {
+      lookupOrderResult = null;
+      lookupErrorMsg = (err as Error).message;
+      toast(lookupErrorMsg, 'error');
+      render();
     }
     return;
   }
@@ -454,36 +615,51 @@ document.addEventListener('click', async (e) => {
   if (el.id === 'rdVerifyBtn') {
     const input = document.getElementById('rdQrInput') as HTMLInputElement | null;
     const qrToken = input?.value.trim() || '';
-    if (!qrToken) {
-      qrOutcome = 'error';
-      qrResultMsg = 'Enter or scan a QR token before verifying.';
-      toast(qrResultMsg, 'error');
-      render();
-      return;
-    }
     const btn = el instanceof HTMLButtonElement ? el : null;
-    try {
-      await withButtonLoading(btn, 'Verifying…', async () => {
-        const res = await fetchJson<{ order: RiderOrder }>('/api/rider/verify-qr', {
-          method: 'POST',
-          body: JSON.stringify({ qrToken, pickupPointId: selectedStopId }),
-        });
-        qrOutcome = 'success';
-        qrResultMsg = `Verified handover for ${res.order.orderId} (${res.order.studentName} · ${res.order.pickupPointName}).`;
-        toast('QR verified & handover complete.');
-        await loadDashboard();
-      });
-    } catch (err) {
-      const e = err as Error & { status?: number };
-      if (e.message === 'Action already in progress.') return;
-      const isRedeemed = e.status === 409 || /already redeemed/i.test(e.message);
-      qrOutcome = isRedeemed ? 'already_redeemed' : 'error';
-      qrResultMsg = e.message;
-      toast(qrResultMsg, 'error');
-      render();
-    }
+    await submitQrVerification(qrToken, btn);
   }
 });
+
+async function submitQrVerification(qrToken: string, btn: HTMLButtonElement | null): Promise<void> {
+  if (scanInFlight) return;
+  const clean = qrToken.trim();
+  if (!clean) {
+    qrOutcome = 'error';
+    qrResultMsg = 'Enter or scan a QR token before verifying.';
+    setScannerState('invalid_qr', 'Invalid QR');
+    toast(qrResultMsg, 'error');
+    render();
+    return;
+  }
+  scanInFlight = true;
+  setScannerState('verifying', 'Verifying…');
+  try {
+    await withButtonLoading(btn, 'Verifying…', async () => {
+      const res = await fetchJson<{ order: RiderOrder }>('/api/rider/verify-qr', {
+        method: 'POST',
+        body: JSON.stringify({ qrToken: clean, pickupPointId: selectedStopId }),
+      });
+      lastVerifiedOrder = res.order;
+      qrOutcome = 'success';
+      qrResultMsg = `Verified handover for ${res.order.orderId} (${res.order.studentName} · ${res.order.pickupPointName}).`;
+      setScannerState('delivery_verified', 'Delivery verified');
+      toast('QR verified & handover complete.');
+      await loadDashboard();
+    });
+  } catch (err) {
+    const e = err as Error & { status?: number };
+    if (e.message === 'Action already in progress.') return;
+    const isRedeemed = e.status === 409 || /already redeemed/i.test(e.message);
+    qrOutcome = isRedeemed ? 'already_redeemed' : 'error';
+    qrResultMsg = e.message;
+    lastVerifiedOrder = null;
+    setScannerState(isRedeemed ? 'already_redeemed' : 'invalid_qr', isRedeemed ? 'Already redeemed' : 'Invalid QR');
+    toast(qrResultMsg, 'error');
+    render();
+  } finally {
+    scanInFlight = false;
+  }
+}
 
 void loadDashboard();
 

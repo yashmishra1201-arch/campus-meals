@@ -1,6 +1,7 @@
 import { escHtml, vegBadge } from './ui/a11y.js';
+import { CheckCircle2, ChefHat, Clock, iconHtml, Package, RefreshCw } from './ui/icons.js';
 import { initPortalShell } from './ui/portal-shell.js';
-import { animatePanelEnter, bindSpringButtons } from './visual/motion-system.js';
+import { animatePanelEnter, animateSidebarEntrance, bindSpringButtons } from './visual/motion-system.js';
 import {
   renderEmptyState,
   renderErrorState,
@@ -23,6 +24,34 @@ interface KitchenOrder {
   lockedAtCutoff?: boolean;
 }
 
+interface RestaurantFinancials {
+  restaurantId: string;
+  pricingVersion: number;
+  ordersReceived: number;
+  mealsPreparedDispatched: number;
+  grossOrderValueInr: number;
+  addonRevenueInr: number;
+  partnerPayoutInr: number;
+  swiggyCommissionDeductionInr: number;
+  costAssumptions: {
+    foodCogsInr: number;
+    packagingQrInr: number;
+    utilitiesSpoilageInr: number;
+    totalPartnerCostPerMealInr: number;
+  };
+  partnerCostModelledInr: number;
+  partnerCm1TotalInr: number;
+  partnerCm1PerMealInr: number;
+  settlementHistory: Array<{
+    mealDate: string;
+    meals: number;
+    grossInr: number;
+    payoutInr: number;
+    commissionInr: number;
+    status: string;
+  }>;
+}
+
 interface RestaurantDashboardData {
   profile: { id: string; name: string; restaurantId: string };
   mealSlots: Array<{ id: string; label: string; deliveryWindow: string; cutoffTime: string }>;
@@ -32,9 +61,10 @@ interface RestaurantDashboardData {
   summary: { confirmed: number; cancelled: number; skipped: number };
   mealPrepCounts: Record<string, number>;
   pickupPackingCounts: Record<string, number>;
+  financials?: RestaurantFinancials;
 }
 
-let tab: 'prep' | 'dispatch' | 'history' = 'prep';
+let tab: 'prep' | 'dispatch' | 'financials' | 'history' = 'prep';
 let slotFilter = 'all';
 let data: RestaurantDashboardData | null = null;
 
@@ -46,7 +76,7 @@ const shell = initPortalShell({
   navButtonSelector: '[data-ks-tab]',
   tabAttribute: 'data-ks-tab',
   onSelectTab: (next) => {
-    tab = next as 'prep' | 'dispatch' | 'history';
+    tab = next as 'prep' | 'dispatch' | 'financials' | 'history';
     render();
   },
 });
@@ -71,6 +101,17 @@ async function loadDashboard(): Promise<void> {
     data = await fetchJson<RestaurantDashboardData>('/api/restaurant/dashboard');
     const badge = document.getElementById('ksUserBadge');
     if (badge) badge.textContent = `${data.profile.name} · ${data.profile.restaurantId}`;
+    const avatar = document.getElementById('ksSideAvatar');
+    const nameEl = document.getElementById('ksSideName');
+    const roleEl = document.getElementById('ksSideRole');
+    const kidEl = document.getElementById('ksSideKitchenId');
+    if (avatar) {
+      avatar.textContent = data.profile.name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase() || '').join('') || 'KT';
+    }
+    if (nameEl) nameEl.textContent = data.profile.name;
+    if (roleEl) roleEl.textContent = `Kitchen · ${data.profile.restaurantId}`;
+    if (kidEl) kidEl.textContent = data.profile.restaurantId;
+    animateSidebarEntrance(document.getElementById('portalSidebar'));
     render();
   } catch (err) {
     const msg = (err as Error).message || 'Failed to load Kitchen Portal.';
@@ -81,8 +122,11 @@ async function loadDashboard(): Promise<void> {
 
 function statusPillClass(status: string): string {
   if (status === 'delivered' || status === 'handed_over' || status === 'ready_for_dispatch') return 'cm-pill-green';
-  if (status === 'cancelled' || status === 'skipped') return 'cm-pill-muted';
-  return 'cm-pill-orange';
+  if (status === 'packed') return 'cm-pill-blue';
+  if (status === 'preparing') return 'cm-pill-orange';
+  if (status === 'confirmed') return 'cm-pill-amber';
+  if (status === 'cancelled') return 'cm-pill-red';
+  return 'cm-pill-muted';
 }
 
 function renderNextTransitionButtons(o: KitchenOrder): string {
@@ -132,32 +176,114 @@ function render(): void {
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <span class="cm-pill cm-pill-green">Kitchen Active</span>
-        <button type="button" class="cm-btn cm-btn-outline cm-btn-sm" id="ksRefreshBtn">Refresh Queue</button>
+        <button type="button" class="cm-btn cm-btn-outline cm-btn-sm cm-btn-spring" id="ksRefreshBtn">${iconHtml(RefreshCw, { size: 14 })}<span>Refresh Queue</span></button>
       </div>
     </section>
 
     <div class="cm-grid-4">
       <div class="cm-card">
-        <span class="cm-eyebrow">Pending Prep</span>
-        <h3>${pendingPrep}</h3>
+        <div class="cm-kpi-head">
+          <span class="cm-eyebrow">Pending Prep</span>
+          <span class="cm-kpi-icon amber">${iconHtml(Clock, { size: 16 })}</span>
+        </div>
+        <h3 class="cm-kpi-value">${pendingPrep}</h3>
         <p>Confirmed orders awaiting prep</p>
       </div>
       <div class="cm-card">
-        <span class="cm-eyebrow">Preparing / Packed</span>
-        <h3>${inProgress}</h3>
+        <div class="cm-kpi-head">
+          <span class="cm-eyebrow">Preparing / Packed</span>
+          <span class="cm-kpi-icon">${iconHtml(ChefHat, { size: 16 })}</span>
+        </div>
+        <h3 class="cm-kpi-value">${inProgress}</h3>
         <p>In kitchen pipeline</p>
       </div>
       <div class="cm-card">
-        <span class="cm-eyebrow">Ready for Pickup</span>
-        <h3>${readyCount}</h3>
+        <div class="cm-kpi-head">
+          <span class="cm-eyebrow">Ready for Pickup</span>
+          <span class="cm-kpi-icon blue">${iconHtml(Package, { size: 16 })}</span>
+        </div>
+        <h3 class="cm-kpi-value">${readyCount}</h3>
         <p>Awaiting rider handover</p>
       </div>
       <div class="cm-card">
-        <span class="cm-eyebrow">Handed Over</span>
-        <h3>${completedCount}</h3>
+        <div class="cm-kpi-head">
+          <span class="cm-eyebrow">Handed Over</span>
+          <span class="cm-kpi-icon green">${iconHtml(CheckCircle2, { size: 16 })}</span>
+        </div>
+        <h3 class="cm-kpi-value">${completedCount}</h3>
         <p>${d.summary.skipped} skipped · ${d.summary.cancelled} cancelled</p>
       </div>
     </div>`;
+
+  if (tab === 'financials') {
+    const f = d.financials;
+    canvas.innerHTML = `
+      ${heroHtml}
+      ${
+        !f
+          ? renderEmptyState('Financial summary unavailable', 'Refresh the kitchen dashboard to load your payout and settlement metrics.')
+          : `<div class="cm-grid-4">
+              <div class="cm-card">
+                <span class="cm-eyebrow">Orders Received</span>
+                <h3 class="cm-kpi-value">${f.ordersReceived}</h3>
+                <p>${f.mealsPreparedDispatched} prepared / dispatched</p>
+              </div>
+              <div class="cm-card">
+                <span class="cm-eyebrow">Gross Order Value</span>
+                <h3 class="cm-kpi-value">₹${f.grossOrderValueInr.toLocaleString('en-IN')}</h3>
+                <p>Includes ₹${f.addonRevenueInr.toLocaleString('en-IN')} add-ons</p>
+              </div>
+              <div class="cm-card">
+                <span class="cm-eyebrow">Partner Net Payout</span>
+                <h3 class="cm-kpi-value" style="color:var(--cm-green)">₹${f.partnerPayoutInr.toLocaleString('en-IN')}</h3>
+                <p>Commission deduction: ₹${f.swiggyCommissionDeductionInr.toLocaleString('en-IN')}</p>
+              </div>
+              <div class="cm-card">
+                <span class="cm-eyebrow">Partner CM1 (Modelled)</span>
+                <h3 class="cm-kpi-value">₹${f.partnerCm1TotalInr.toLocaleString('en-IN')}</h3>
+                <p>₹${f.partnerCm1PerMealInr}/meal contribution</p>
+              </div>
+            </div>
+
+            <div class="cm-grid-2">
+              <section class="cm-card" aria-label="Partner unit cost assumptions">
+                <h3 style="margin:0 0 10px">Kitchen Cost Assumptions (Per Meal · v${f.pricingVersion})</h3>
+                <p style="margin:0 0 12px;font-size:13px;color:var(--cm-muted)">Modelled unit-economics assumptions from the Campus Meals pricing sheet (distinct from verified live kitchen invoices).</p>
+                <div class="cm-visual-row" style="padding:8px 0;border-bottom:1px solid var(--cm-border)"><span>Food COGS</span><strong>₹${f.costAssumptions.foodCogsInr.toFixed(2)}</strong></div>
+                <div class="cm-visual-row" style="padding:8px 0;border-bottom:1px solid var(--cm-border)"><span>Packaging + QR Tag</span><strong>₹${f.costAssumptions.packagingQrInr.toFixed(2)}</strong></div>
+                <div class="cm-visual-row" style="padding:8px 0;border-bottom:1px solid var(--cm-border)"><span>Fuel, Utilities &amp; Spoilage</span><strong>₹${f.costAssumptions.utilitiesSpoilageInr.toFixed(2)}</strong></div>
+                <div class="cm-visual-row" style="padding:10px 0 0"><strong>Total Partner Cost / Meal</strong><strong>₹${f.costAssumptions.totalPartnerCostPerMealInr.toFixed(2)}</strong></div>
+              </section>
+              <section class="cm-card" aria-label="Partner settlement history">
+                <h3 style="margin:0 0 10px">Settlement History (${f.settlementHistory.length})</h3>
+                ${
+                  f.settlementHistory.length === 0
+                    ? renderEmptyState('No settlements yet', 'Completed kitchen batches will appear here by meal date.')
+                    : `<div class="cm-table-wrap">
+                        <table class="cm-table">
+                          <thead><tr><th>Date</th><th>Meals</th><th>Gross</th><th>Net Payout</th><th>Commission</th><th>Status</th></tr></thead>
+                          <tbody>
+                            ${f.settlementHistory
+                              .map(
+                                (s) => `<tr>
+                                  <td>${escHtml(s.mealDate)}</td>
+                                  <td>${s.meals}</td>
+                                  <td>₹${s.grossInr.toLocaleString('en-IN')}</td>
+                                  <td><strong>₹${s.payoutInr.toLocaleString('en-IN')}</strong></td>
+                                  <td>₹${s.commissionInr.toLocaleString('en-IN')}</td>
+                                  <td><span class="cm-pill ${s.status === 'Settled' ? 'cm-pill-green' : 'cm-pill-amber'}">${escHtml(s.status)}</span></td>
+                                </tr>`
+                              )
+                              .join('')}
+                          </tbody>
+                        </table>
+                      </div>`
+                }
+              </section>
+            </div>`
+      }`;
+    return;
+  }
 
   if (tab === 'history') {
     canvas.innerHTML = `

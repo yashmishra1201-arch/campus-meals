@@ -1,7 +1,9 @@
 import { and, eq } from 'drizzle-orm';
 import { getDb } from '../client.js';
 import { campusMenuItems, mealSlots, orders } from '../schema.js';
+import { buildRestaurantFinancials } from '../../server/financial-reports.js';
 import { todayDateStr, type OrderStatus } from '../../server/portal-data.js';
+import { pricingRepository } from './pricing.js';
 
 export const restaurantRepository = {
   async getDashboard(user: { id: string; name: string; restaurantId: string | null }) {
@@ -9,13 +11,14 @@ export const restaurantRepository = {
     const today = todayDateStr();
     const db = getDb();
 
-    const [restOrders, slots, assignedMenu] = await Promise.all([
+    const [restOrders, slots, assignedMenu, pricing] = await Promise.all([
       db.select().from(orders).where(eq(orders.restaurantId, restId)),
       db.select().from(mealSlots),
       db
         .select()
         .from(campusMenuItems)
         .where(and(eq(campusMenuItems.enabled, true), eq(campusMenuItems.published, true))),
+      pricingRepository.getActiveConfig(),
     ]);
 
     const todayOrders = restOrders.filter((o) => o.mealDate === today);
@@ -47,6 +50,16 @@ export const restaurantRepository = {
       },
       mealPrepCounts,
       pickupPackingCounts,
+      financials: buildRestaurantFinancials(
+        restOrders.map((o) => ({
+          ...o,
+          amountInr: Number(o.amountInr),
+          addonPriceInr: Number(o.addonPriceInr || 0),
+        })),
+        restId,
+        pricing,
+        today
+      ),
     };
   },
 

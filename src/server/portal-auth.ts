@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { buildRateLimitKey, isRateLimited, recordFailedAttempt, resetRateLimit } from './rate-limit.js';
 import { getClientIp, parseCookies } from './super-admin.js';
 
 const DATA_DIR = path.resolve(process.cwd(), '.data');
@@ -11,8 +12,6 @@ const PORTAL_AUDIT_PATH = path.join(DATA_DIR, 'portal-audit.json');
 
 export const PORTAL_COOKIE_NAME = 'cmk_session';
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
-const RATE_WINDOW_MS = 15 * 60 * 1000;
-const MAX_FAILED_ATTEMPTS = 5;
 
 export type PortalRole = 'student' | 'rider' | 'restaurant' | 'admin';
 
@@ -37,8 +36,6 @@ export interface PortalSession {
   expiresAt: number;
   ip: string;
 }
-
-const failedByIp = new Map<string, { count: number; resetAt: number }>();
 
 function ensureDir(): void {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -137,6 +134,14 @@ export function loadPortalUsers(): PortalUserRecord[] {
   return seeded;
 }
 
+export function updatePortalUserCampusZone(userId: string, campusZone: string): void {
+  const users = loadPortalUsers();
+  const target = users.find((u) => u.id === userId);
+  if (!target) return;
+  target.campusZone = campusZone;
+  fs.writeFileSync(PORTAL_USERS_PATH, JSON.stringify(users, null, 2), 'utf8');
+}
+
 function loadSessions(): PortalSession[] {
   ensureDir();
   if (!fs.existsSync(PORTAL_SESSIONS_PATH)) return [];
@@ -210,8 +215,10 @@ export function attemptPortalLogin(
 } {
   const ip = getClientIp(req);
   const now = Date.now();
-  const rate = failedByIp.get(ip);
-  if (rate && rate.resetAt > now && rate.count >= MAX_FAILED_ATTEMPTS) {
+  const cleanId = identifier.trim().toLowerCase();
+  const rateKey = buildRateLimitKey('portal', cleanId, ip);
+  const rateStatus = isRateLimited(rateKey, { now });
+  if (rateStatus.limited) {
     appendPortalAudit({
       actor: identifier || 'unknown',
       role: expectedRole || 'unknown',
@@ -224,15 +231,12 @@ export function attemptPortalLogin(
   }
 
   const users = loadPortalUsers();
-  const cleanId = identifier.trim().toLowerCase();
   const user = users.find(
     (u) => u.username.toLowerCase() === cleanId || u.email.toLowerCase() === cleanId
   );
 
   if (!user || !verifyPassword(password, user.passwordHash)) {
-    const current = rate && rate.resetAt > now ? rate : { count: 0, resetAt: now + RATE_WINDOW_MS };
-    current.count += 1;
-    failedByIp.set(ip, current);
+    recordFailedAttempt(rateKey, { now });
     appendPortalAudit({
       actor: identifier || 'unknown',
       role: expectedRole || 'unknown',
@@ -264,7 +268,11 @@ export function attemptPortalLogin(
     };
   }
 
-  failedByIp.delete(ip);
+  resetRateLimit(
+    rateKey,
+    buildRateLimitKey('portal', user.username, ip),
+    buildRateLimitKey('portal', user.email, ip)
+  );
   const rawToken = crypto.randomBytes(32).toString('hex');
   const sessions = loadSessions();
   sessions.push({

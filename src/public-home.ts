@@ -1,19 +1,75 @@
+import './public-home.css';
 import { escHtml, setAriaExpanded, vegBadge } from './ui/a11y.js';
+import { mountIcons } from './ui/icons.js';
 import { renderEmptyState, renderErrorState } from './ui/view-states.js';
 import { mountHeroGradient } from './visual/gradient-background.js';
 import { initSpringChoreography } from './visual/motion-system.js';
 
+interface PublicMenuItem {
+  id: string;
+  name: string;
+  description: string;
+  isVeg: boolean;
+  priceInr: number;
+  restaurantName: string;
+  imageUrl?: string;
+}
+
 interface PublicMenuResponse {
-  menu: Array<{
+  menu: PublicMenuItem[];
+  pickupPoints: Array<{ id: string; name: string; zone: string; batchCode: string }>;
+  plans: Array<{
     id: string;
     name: string;
-    description: string;
-    isVeg: boolean;
+    meals: number;
+    days?: number;
     priceInr: number;
-    restaurantName: string;
+    perMealInr: number;
+    badge?: string;
+    savingsInr?: number;
   }>;
-  pickupPoints: Array<{ id: string; name: string; zone: string; batchCode: string }>;
-  plans: Array<{ id: string; name: string; meals: number; priceInr: number; perMealInr: number }>;
+  pricing?: {
+    standardMealInr: number;
+    singleNightTrialInr: number;
+    monthlyMealRateInr: number;
+    addons: { none: number; egg: number; chicken: number };
+  };
+}
+
+let cachedData: PublicMenuResponse | null = null;
+let activeMenuFilter: 'all' | 'veg' | 'nonveg' = 'all';
+
+function fallbackDishImage(isVeg: boolean, index: number): string {
+  if (!isVeg) return '/assets/meal-roll.jpg';
+  return index % 2 === 0 ? '/assets/meal-paneer.jpg' : '/assets/hero-meal.jpg';
+}
+
+function initStickyNavAndScrollSpy(): void {
+  const header = document.getElementById('publicHeader');
+  const navLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('.cm-nav-links a[href^="#"]'));
+  const onScroll = () => {
+    if (header) header.classList.toggle('scrolled', window.scrollY > 12);
+  };
+  onScroll();
+  window.addEventListener('scroll', onScroll, { passive: true });
+
+  if ('IntersectionObserver' in window && navLinks.length > 0) {
+    const sections = navLinks
+      .map((a) => document.querySelector(a.getAttribute('href') || ''))
+      .filter((el): el is HTMLElement => Boolean(el));
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const id = `#${entry.target.id}`;
+            navLinks.forEach((a) => a.classList.toggle('active', a.getAttribute('href') === id));
+          }
+        }
+      },
+      { rootMargin: '-35% 0px -55% 0px' }
+    );
+    sections.forEach((s) => io.observe(s));
+  }
 }
 
 function initPublicMobileNav(): void {
@@ -53,9 +109,77 @@ function initPublicMobileNav(): void {
   });
 
   window.addEventListener('resize', () => {
-    if (window.innerWidth > 960 && nav.classList.contains('open')) {
+    if (window.innerWidth > 1024 && nav.classList.contains('open')) {
       setOpen(false);
     }
+  });
+}
+
+function renderMenuGrid(data: PublicMenuResponse): void {
+  const liveGrid = document.getElementById('liveCampusMenuGrid');
+  if (!liveGrid) return;
+
+  const monthlyRate = data.pricing?.monthlyMealRateInr ?? 139;
+  const eggAddon = data.pricing?.addons?.egg ?? 20;
+  const chickenAddon = data.pricing?.addons?.chicken ?? 40;
+
+  const filtered = data.menu.filter((m) => {
+    if (activeMenuFilter === 'veg') return m.isVeg;
+    if (activeMenuFilter === 'nonveg') return !m.isVeg;
+    return true;
+  });
+
+  if (data.menu.length === 0) {
+    liveGrid.innerHTML = renderEmptyState(
+      'No dishes published right now',
+      'Partner kitchens publish upcoming meals before the 8:00 PM IST cutoff.',
+      '<a class="ed-btn ed-btn-primary ed-btn-sm" href="/login/student">Sign In to Student Portal</a>'
+    );
+    return;
+  }
+
+  if (filtered.length === 0) {
+    liveGrid.innerHTML = renderEmptyState(
+      'No dishes match this filter',
+      'Switch to All Published to view all available Campus Meals items.'
+    );
+    return;
+  }
+
+  liveGrid.innerHTML = filtered
+    .slice(0, 6)
+    .map((m, idx) => {
+      const imgSrc = m.imageUrl || fallbackDishImage(m.isVeg, idx);
+      return `<article class="cm-photo-card">
+        <img src="${escHtml(imgSrc)}" loading="lazy" alt="${escHtml(m.name)} prepared by ${escHtml(m.restaurantName)}" />
+        <div class="cm-photo-card-body">
+          <div class="cm-visual-row">
+            ${vegBadge(m.isVeg)}
+            <strong style="font-family:var(--ed-display);font-size:17px">₹${m.priceInr}</strong>
+          </div>
+          <h3>${escHtml(m.name)}</h3>
+          <p>${escHtml(m.description || 'Prepared fresh by an approved Campus Meals partner kitchen.')}</p>
+          <div class="ed-dish-foot">
+            <span>${escHtml(m.restaurantName)}</span>
+            <span>Monthly ₹${monthlyRate} · Egg +₹${eggAddon} · Chicken +₹${chickenAddon}</span>
+          </div>
+        </div>
+      </article>`;
+    })
+    .join('');
+}
+
+function initMenuFilters(): void {
+  document.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement | null)?.closest('[data-menu-filter]') as HTMLButtonElement | null;
+    if (!btn) return;
+    const next = btn.dataset.menuFilter as 'all' | 'veg' | 'nonveg';
+    if (!next) return;
+    activeMenuFilter = next;
+    document.querySelectorAll<HTMLButtonElement>('[data-menu-filter]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.menuFilter === activeMenuFilter);
+    });
+    if (cachedData) renderMenuGrid(cachedData);
   });
 }
 
@@ -69,21 +193,26 @@ async function loadPublicHome(): Promise<void> {
     const res = await fetch('/api/public/menu', { cache: 'no-store' });
     if (!res.ok) throw new Error(`Menu service returned HTTP ${res.status}`);
     const data = (await res.json()) as PublicMenuResponse;
+    cachedData = data;
+
+    const stdMeal = data.pricing?.standardMealInr ?? 149;
+    const eggAddon = data.pricing?.addons?.egg ?? 20;
+    const chickenAddon = data.pricing?.addons?.chicken ?? 40;
 
     if (preview) {
       if (data.menu.length === 0) {
-        preview.innerHTML = `<p style="margin:0;color:var(--cm-muted);font-size:13px">No dishes published yet for tonight’s batch. Sign in to view upcoming slots.</p>`;
+        preview.innerHTML = `<p style="margin:0;color:var(--ed-muted);font-size:13px">No dishes published yet for tonight’s batch. Sign in to view upcoming slots.</p>`;
       } else {
         preview.innerHTML = data.menu
           .slice(0, 3)
           .map(
-            (m) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #E9E9EB">
+            (m) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid rgba(40,44,63,0.08)">
               <div style="min-width:0">
                 <div style="display:flex;align-items:center;gap:6px">
                   ${vegBadge(m.isVeg, false)}
                   <strong style="font-size:13px">${escHtml(m.name)}</strong>
                 </div>
-                <div style="font-size:11.5px;color:var(--cm-muted)">${escHtml(m.restaurantName)}</div>
+                <div style="font-size:11.5px;color:var(--ed-muted)">${escHtml(m.restaurantName)}</div>
               </div>
               <strong style="font-size:13px;white-space:nowrap">₹${m.priceInr}</strong>
             </div>`
@@ -92,54 +221,67 @@ async function loadPublicHome(): Promise<void> {
       }
     }
 
-    if (liveGrid) {
-      if (data.menu.length > 0) {
-        liveGrid.hidden = false;
-        liveGrid.innerHTML = data.menu
-          .slice(0, 6)
-          .map(
-            (m) => `<article class="cm-card">
-              <div class="cm-visual-row">
-                ${vegBadge(m.isVeg)}
-                <strong>₹${m.priceInr}</strong>
-              </div>
-              <h3 style="margin:10px 0 6px">${escHtml(m.name)}</h3>
-              <p style="margin:0 0 8px;color:var(--cm-muted);font-size:13.5px">${escHtml(m.description || 'Prepared fresh by Campus Partner kitchen.')}</p>
-              <small style="color:var(--cm-muted)">${escHtml(m.restaurantName)}</small>
-            </article>`
-          )
-          .join('');
-      } else {
-        liveGrid.hidden = true;
-      }
-    }
+    renderMenuGrid(data);
 
-    if (plansGrid && data.plans.length) {
-      plansGrid.innerHTML = data.plans
-        .map(
-          (p) => `<article class="cm-card">
-            <span class="cm-pill cm-pill-orange">${p.meals} Meals</span>
-            <h3 style="margin-top:10px">${escHtml(p.name)}</h3>
-            <p style="font-size:22px;font-weight:800;color:#282C3F;margin:8px 0">₹${p.priceInr} <small style="font-size:13px;font-weight:500;color:var(--cm-muted)">(₹${p.perMealInr}/meal)</small></p>
-            <p style="margin-bottom:16px">Includes 8 PM skip/swap flexibility and QR-verified campus pickup.</p>
-            <a class="cm-btn cm-btn-primary cm-btn-sm" href="/login/student">Choose Plan</a>
-          </article>`
-        )
-        .join('');
+    if (plansGrid && data.plans.length > 0) {
+      const monthly = data.plans.find((p) => p.id === 'monthly') || data.plans[data.plans.length - 1];
+      const others = data.plans.filter((p) => p.id !== monthly.id).sort((a, b) => b.priceInr - a.priceInr);
+      const mDays = monthly.days ? `${monthly.days} days` : '30 days';
+      const mSavings =
+        monthly.savingsInr && monthly.savingsInr > 0
+          ? `Save ₹${monthly.savingsInr} vs standard ₹${stdMeal}/meal rate.`
+          : `Standard ₹${stdMeal}/meal · Monthly ₹${monthly.perMealInr}/meal.`;
+
+      plansGrid.innerHTML = `
+        <div class="ed-pricing-layout">
+          <article class="ed-plan-hero cm-card" style="background:var(--ed-charcoal);color:#fff;border:0">
+            <div>
+              <span class="cm-pill cm-pill-orange">Best Long-Term Value · ${escHtml(mDays)}</span>
+              <h3 style="font-family:var(--ed-display);font-size:28px;margin:14px 0 4px;color:#fff">${escHtml(monthly.name)}</h3>
+              <div class="ed-plan-hero-price">₹${monthly.priceInr.toLocaleString('en-IN')}</div>
+              <p style="margin:0;color:#FFBE8A;font-weight:600">₹${monthly.perMealInr}/meal · ${monthly.meals} meal credits · Valid ${escHtml(mDays)}</p>
+              <p style="margin:14px 0 0;color:#C2C5D0;font-size:14.5px">${escHtml(mSavings)} Includes skip/swap before 8:00 PM IST, plus Egg +₹${eggAddon} and Chicken +₹${chickenAddon} upgrades.</p>
+            </div>
+            <div style="margin-top:26px">
+              <a class="ed-btn ed-btn-primary cm-btn-spring" href="/login/student">Choose ${escHtml(monthly.name)}</a>
+            </div>
+          </article>
+          <div class="ed-plan-stack">
+            ${others
+              .map((p) => {
+                const daysLabel = p.days ? `${p.days} day${p.days === 1 ? '' : 's'}` : 'Flexible';
+                return `<div class="ed-plan-row cm-card" style="border-radius:0;border-left:0;border-right:0;box-shadow:none">
+                  <div>
+                    <h3>${escHtml(p.name)}</h3>
+                    <p>${p.meals} meal credit${p.meals === 1 ? '' : 's'} · Valid ${escHtml(daysLabel)} · 8:00 PM IST skip/swap</p>
+                  </div>
+                  <div>
+                    <span class="ed-plan-row-price">₹${p.priceInr.toLocaleString('en-IN')}</span>
+                    <span class="ed-plan-row-rate">₹${p.perMealInr}/meal</span>
+                  </div>
+                  <a class="ed-btn ed-btn-outline ed-btn-sm" href="/login/student">Choose</a>
+                </div>`;
+              })
+              .join('')}
+          </div>
+        </div>`;
     }
 
     if (ppGrid) {
       if (data.pickupPoints.length === 0) {
-        ppGrid.innerHTML = renderEmptyState('No active pickup gates', 'Campus Operations will publish active hostel pickup gates before the next batch.');
+        ppGrid.innerHTML = renderEmptyState(
+          'No active pickup gates',
+          'Campus Operations will publish active hostel pickup gates before the next batch.'
+        );
       } else {
         ppGrid.innerHTML = data.pickupPoints
           .map(
-            (pp) => `<article class="cm-card">
+            (pp) => `<article class="ed-gate-tile cm-card">
               <div class="cm-visual-row">
-                <strong>${escHtml(pp.name)}</strong>
+                <strong style="font-family:var(--ed-display);font-size:16px">${escHtml(pp.name)}</strong>
                 <span class="cm-pill cm-pill-muted">${escHtml(pp.batchCode)}</span>
               </div>
-              <p style="margin-top:6px">${escHtml(pp.zone)}</p>
+              <p style="margin:0;color:var(--ed-muted);font-size:13.5px">${escHtml(pp.zone)} · Designated batch handover gate</p>
             </article>`
           )
           .join('');
@@ -149,17 +291,23 @@ async function loadPublicHome(): Promise<void> {
     const msg = (err as Error).message || 'Live menu service is temporarily unavailable.';
     if (preview) {
       renderErrorState(preview, `Live menu preview is temporarily unavailable (${msg}).`, () => {
-        preview.innerHTML = `<p style="margin:0;color:var(--cm-muted);font-size:13px">Refreshing live Campus Meals menu…</p>`;
+        preview.innerHTML = `<p style="margin:0;color:var(--ed-muted);font-size:13px">Refreshing published Campus Meals menu…</p>`;
         void loadPublicHome();
       });
     }
-    if (ppGrid && !ppGrid.innerHTML.trim()) {
+    if (liveGrid) {
+      renderErrorState(liveGrid, `Unable to load today's published menu (${msg}).`, () => void loadPublicHome());
+    }
+    if (ppGrid) {
       renderErrorState(ppGrid, 'Unable to load pickup gates right now.', () => void loadPublicHome());
     }
   }
 }
 
+mountIcons(document);
+initStickyNavAndScrollSpy();
 initPublicMobileNav();
+initMenuFilters();
 void loadPublicHome();
 initSpringChoreography();
 

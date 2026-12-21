@@ -1,3 +1,4 @@
+import { animateToast } from '../visual/motion-system.js';
 import { escHtml } from './a11y.js';
 
 export type ToastKind = 'success' | 'error' | 'info';
@@ -11,6 +12,7 @@ export function showToast(el: HTMLElement | null, message: string, type: ToastKi
 
   el.textContent = message;
   el.className = `cm-toast show ${type === 'error' ? 'error' : type === 'success' ? 'success' : ''}`.trim();
+  animateToast(el);
 
   const prev = toastTimers.get(el);
   if (prev) window.clearTimeout(prev);

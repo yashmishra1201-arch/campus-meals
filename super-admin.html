@@ -4,43 +4,63 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Super Admin Console — Campus Meals</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/mcp-centre.css" />
   <link rel="stylesheet" href="/super-admin.css" />
   <script type="module" src="/dist-client/super-admin.js"></script>
 </head>
 <body class="sa-body">
   <div class="sa-shell">
-    <aside class="sa-sidebar" id="saSidebar">
-      <div class="sa-side-brand">
+    <aside class="sa-sidebar" id="saSidebar" aria-label="Super Admin navigation">
+      <div class="sa-sb-brand">
         <span class="sa-brand-badge">CM</span>
-        <div>
+        <div class="sa-sb-wordmark">
           <strong>Campus Meals</strong>
-          <span>Super Admin</span>
+          <small>CAMPUS DINING</small>
+        </div>
+      </div>
+
+      <div class="sa-sb-profile">
+        <span class="sa-sb-avatar" id="saSideAvatar" aria-hidden="true">SA</span>
+        <div class="sa-sb-user">
+          <strong id="saSideName">Super Admin</strong>
+          <small>Executive Control</small>
         </div>
       </div>
 
       <nav class="sa-nav" aria-label="Super Admin navigation">
-        <button class="sa-nav-item active" data-sa-view="overview">Overview</button>
-        <button class="sa-nav-item" data-sa-view="mcp">Swiggy MCP Centre</button>
-        <button class="sa-nav-item" data-sa-view="discovery">Restaurant Discovery</button>
-        <button class="sa-nav-item" data-sa-view="partners">Partner Management</button>
-        <button class="sa-nav-item" data-sa-view="menus">Menu Management</button>
-        <button class="sa-nav-item" data-sa-view="users">User Management</button>
-        <button class="sa-nav-item" data-sa-view="orders">Order Monitoring</button>
-        <button class="sa-nav-item" data-sa-view="integrations">Integrations</button>
-        <button class="sa-nav-item" data-sa-view="settings">System Settings</button>
-        <button class="sa-nav-item" data-sa-view="audit">Security &amp; Audit Logs</button>
+        <div class="sa-nav-group">Platform</div>
+        <button class="sa-nav-item active" data-sa-view="overview"><span data-cm-icon="dashboard" data-cm-icon-size="15"></span><span>Overview</span></button>
+        <button class="sa-nav-item" data-sa-view="financials"><span data-cm-icon="wallet" data-cm-icon-size="15"></span><span>Financial Control</span></button>
+        <button class="sa-nav-item" data-sa-view="orders"><span data-cm-icon="package" data-cm-icon-size="15"></span><span>Order Monitoring</span></button>
+
+        <div class="sa-nav-group">Partners &amp; MCP</div>
+        <button class="sa-nav-item" data-sa-view="mcp"><span data-cm-icon="sparkles" data-cm-icon-size="15"></span><span>Swiggy MCP Centre</span></button>
+        <button class="sa-nav-item" data-sa-view="discovery"><span data-cm-icon="compass" data-cm-icon-size="15"></span><span>Restaurant Discovery</span></button>
+        <button class="sa-nav-item" data-sa-view="partners"><span data-cm-icon="store" data-cm-icon-size="15"></span><span>Partner Management</span></button>
+        <button class="sa-nav-item" data-sa-view="menus"><span data-cm-icon="utensils" data-cm-icon-size="15"></span><span>Menu Management</span></button>
+
+        <div class="sa-nav-group">Governance</div>
+        <button class="sa-nav-item" data-sa-view="users"><span data-cm-icon="users" data-cm-icon-size="15"></span><span>User Management</span></button>
+        <button class="sa-nav-item" data-sa-view="integrations"><span data-cm-icon="activity" data-cm-icon-size="15"></span><span>Integrations</span></button>
+        <button class="sa-nav-item" data-sa-view="settings"><span data-cm-icon="settings" data-cm-icon-size="15"></span><span>System Settings</span></button>
+        <button class="sa-nav-item" data-sa-view="qr-audit"><span data-cm-icon="qr-code" data-cm-icon-size="15"></span><span>QR &amp; Delivery Audit</span></button>
+        <button class="sa-nav-item" data-sa-view="audit"><span data-cm-icon="shield-check" data-cm-icon-size="15"></span><span>Security &amp; Audit Logs</span></button>
       </nav>
 
       <div class="sa-side-foot">
-        <a class="sa-back-link" href="/">← Public / Ops Portal</a>
+        <div class="sa-restricted-pill"><span data-cm-icon="shield-check" data-cm-icon-size="14"></span><span>Restricted Privileged Boundary</span></div>
+        <a class="sa-back-link" href="/"><span data-cm-icon="arrow-left" data-cm-icon-size="15"></span><span>Public / Ops Portal</span></a>
+        <button type="button" class="sa-btn sa-btn-ghost" id="saSideLogoutBtn" style="justify-content:flex-start"><span data-cm-icon="log-out" data-cm-icon-size="15"></span><span>Sign Out</span></button>
       </div>
     </aside>
 
     <div class="sa-main">
       <header class="sa-topbar">
         <div class="sa-topbar-left">
-          <button class="sa-btn sa-btn-ghost sa-mobile-toggle" id="saMenuToggle">Menu</button>
+          <button class="sa-btn sa-btn-ghost sa-mobile-toggle" id="saMenuToggle"><span data-cm-icon="menu" data-cm-icon-size="16"></span><span>Menu</span></button>
           <strong id="saTopTitle">Overview</strong>
         </div>
         <div class="sa-topbar-right">

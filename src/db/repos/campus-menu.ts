@@ -1,20 +1,22 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { getDb } from '../client.js';
 import { campusMenuItems } from '../schema.js';
-import { makeCampusMenuId } from '../../server/campus-menu.js';
+import { deduplicateCampusDishes, makeCampusMenuId } from '../../server/campus-menu.js';
 
 export const campusMenuRepository = {
   async listAll() {
     const db = getDb();
     const rows = await db.select().from(campusMenuItems).orderBy(desc(campusMenuItems.updatedAt));
-    return rows.map((r) => ({
-      ...r,
-      originalSwiggyPriceInr: r.originalSwiggyPriceInr ? Number(r.originalSwiggyPriceInr) : undefined,
-      campusPriceInr: Number(r.campusPriceInr),
-      imageUrl: r.imageUrl ?? undefined,
-      lastSyncedAt: r.lastSyncedAt.toISOString(),
-      updatedAt: r.updatedAt.toISOString(),
-    }));
+    return deduplicateCampusDishes(
+      rows.map((r) => ({
+        ...r,
+        originalSwiggyPriceInr: r.originalSwiggyPriceInr ? Number(r.originalSwiggyPriceInr) : undefined,
+        campusPriceInr: Number(r.campusPriceInr),
+        imageUrl: r.imageUrl ?? undefined,
+        lastSyncedAt: r.lastSyncedAt.toISOString(),
+        updatedAt: r.updatedAt.toISOString(),
+      }))
+    );
   },
 
   async listPublished() {
@@ -24,14 +26,16 @@ export const campusMenuRepository = {
       .from(campusMenuItems)
       .where(and(eq(campusMenuItems.enabled, true), eq(campusMenuItems.published, true)))
       .orderBy(desc(campusMenuItems.updatedAt));
-    return rows.map((r) => ({
-      ...r,
-      originalSwiggyPriceInr: r.originalSwiggyPriceInr ? Number(r.originalSwiggyPriceInr) : undefined,
-      campusPriceInr: Number(r.campusPriceInr),
-      imageUrl: r.imageUrl ?? undefined,
-      lastSyncedAt: r.lastSyncedAt.toISOString(),
-      updatedAt: r.updatedAt.toISOString(),
-    }));
+    return deduplicateCampusDishes(
+      rows.map((r) => ({
+        ...r,
+        originalSwiggyPriceInr: r.originalSwiggyPriceInr ? Number(r.originalSwiggyPriceInr) : undefined,
+        campusPriceInr: Number(r.campusPriceInr),
+        imageUrl: r.imageUrl ?? undefined,
+        lastSyncedAt: r.lastSyncedAt.toISOString(),
+        updatedAt: r.updatedAt.toISOString(),
+      }))
+    );
   },
 
   async upsertItem(input: {
@@ -65,43 +69,79 @@ export const campusMenuRepository = {
     const campusMenuId = makeCampusMenuId(swiggyRestaurantId, swiggyItemId);
     const now = new Date();
 
-    const [entry] = await db
-      .insert(campusMenuItems)
-      .values({
-        campusMenuId,
-        partnerId: input.partnerId || 'SWIGGY-DIRECT',
-        swiggyRestaurantId,
-        restaurantName: input.restaurantName || 'Swiggy Partner',
-        swiggyItemId,
-        name,
-        category: input.category || 'Main Course',
-        description: input.description || '',
-        isVeg: input.isVeg !== false,
-        originalSwiggyPriceInr: input.originalSwiggyPriceInr !== undefined ? String(input.originalSwiggyPriceInr) : null,
-        campusPriceInr: String(Math.round(rawPrice * 100) / 100),
-        imageUrl: input.imageUrl ?? null,
-        enabled: input.enabled !== false,
-        published: Boolean(input.published),
-        lastSyncedAt: now,
-        updatedAt: now,
-      })
-      .onConflictDoUpdate({
-        target: [campusMenuItems.swiggyRestaurantId, campusMenuItems.swiggyItemId],
-        set: {
-          // Refresh Swiggy metadata without overwriting curated campusPriceInr, enabled, or published
+    // Prevent duplicate entries for the same restaurant + dish name even if swiggyItemId differs
+    const existingByName = await db
+      .select()
+      .from(campusMenuItems)
+      .where(
+        and(
+          eq(campusMenuItems.swiggyRestaurantId, swiggyRestaurantId),
+          sql`lower(trim(${campusMenuItems.name})) = ${name.toLowerCase()}`
+        )
+      )
+      .limit(1);
+
+    let entry;
+    if (existingByName[0] && existingByName[0].swiggyItemId !== swiggyItemId) {
+      const [updated] = await db
+        .update(campusMenuItems)
+        .set({
           name,
-          restaurantName: input.restaurantName || undefined,
-          category: input.category || undefined,
-          description: input.description !== undefined ? input.description : undefined,
-          isVeg: typeof input.isVeg === 'boolean' ? input.isVeg : undefined,
+          restaurantName: input.restaurantName || existingByName[0].restaurantName,
+          category: input.category || existingByName[0].category,
+          description: input.description !== undefined ? input.description : existingByName[0].description,
+          isVeg: typeof input.isVeg === 'boolean' ? input.isVeg : existingByName[0].isVeg,
           originalSwiggyPriceInr:
-            typeof input.originalSwiggyPriceInr === 'number' ? String(input.originalSwiggyPriceInr) : undefined,
-          imageUrl: input.imageUrl || undefined,
+            typeof input.originalSwiggyPriceInr === 'number'
+              ? String(input.originalSwiggyPriceInr)
+              : existingByName[0].originalSwiggyPriceInr,
+          imageUrl: input.imageUrl || existingByName[0].imageUrl,
           lastSyncedAt: now,
           updatedAt: now,
-        },
-      })
-      .returning();
+        })
+        .where(eq(campusMenuItems.campusMenuId, existingByName[0].campusMenuId))
+        .returning();
+      entry = updated;
+    } else {
+      const [upserted] = await db
+        .insert(campusMenuItems)
+        .values({
+          campusMenuId,
+          partnerId: input.partnerId || 'SWIGGY-DIRECT',
+          swiggyRestaurantId,
+          restaurantName: input.restaurantName || 'Swiggy Partner',
+          swiggyItemId,
+          name,
+          category: input.category || 'Main Course',
+          description: input.description || '',
+          isVeg: input.isVeg !== false,
+          originalSwiggyPriceInr: input.originalSwiggyPriceInr !== undefined ? String(input.originalSwiggyPriceInr) : null,
+          campusPriceInr: String(Math.round(rawPrice * 100) / 100),
+          imageUrl: input.imageUrl ?? null,
+          enabled: input.enabled !== false,
+          published: Boolean(input.published),
+          lastSyncedAt: now,
+          updatedAt: now,
+        })
+        .onConflictDoUpdate({
+          target: [campusMenuItems.swiggyRestaurantId, campusMenuItems.swiggyItemId],
+          set: {
+            // Refresh Swiggy metadata without overwriting curated campusPriceInr, enabled, or published
+            name,
+            restaurantName: input.restaurantName || undefined,
+            category: input.category || undefined,
+            description: input.description !== undefined ? input.description : undefined,
+            isVeg: typeof input.isVeg === 'boolean' ? input.isVeg : undefined,
+            originalSwiggyPriceInr:
+              typeof input.originalSwiggyPriceInr === 'number' ? String(input.originalSwiggyPriceInr) : undefined,
+            imageUrl: input.imageUrl || undefined,
+            lastSyncedAt: now,
+            updatedAt: now,
+          },
+        })
+        .returning();
+      entry = upserted;
+    }
 
     const items = await this.listAll();
     return {

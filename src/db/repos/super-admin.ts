@@ -1,15 +1,20 @@
-import { and, desc, eq, ne } from 'drizzle-orm';
+import crypto from 'node:crypto';
+import { and, desc, eq, ne, sql } from 'drizzle-orm';
 import { getDb } from '../client.js';
 import {
   auditLogs,
   campusMenuItems,
+  deliveryEvents,
   mcpActivityLogs,
   mcpShortlisted,
   mcpSyncedMenus,
+  orders,
   partnerApplications,
+  qrPasses,
   systemSettings,
   users,
 } from '../schema.js';
+import { makeCorrelationId, resolveEffectiveQrStatus } from '../../server/qr-service.js';
 import { getMcpStatus } from '../../server/swiggy-mcp.js';
 
 export const superAdminRepository = {
@@ -151,5 +156,163 @@ export const superAdminRepository = {
   async listAuditLogs() {
     const db = getDb();
     return db.select().from(auditLogs).orderBy(desc(auditLogs.timestamp)).limit(200);
+  },
+
+  async getQrAuditOverview() {
+    const db = getDb();
+    const [passes, events, allOrders] = await Promise.all([
+      db.select().from(qrPasses).orderBy(desc(qrPasses.createdAt)).limit(200),
+      db.select().from(deliveryEvents).orderBy(desc(deliveryEvents.createdAt)).limit(250),
+      db.select().from(orders).orderBy(desc(orders.createdAt)).limit(200),
+    ]);
+
+    const safePasses = passes.map((p) => ({
+      passId: p.passId,
+      orderId: p.orderId,
+      studentId: p.studentId,
+      tokenPrefix: p.tokenPrefix,
+      mealDate: p.mealDate,
+      slotId: p.slotId,
+      batchId: p.batchId,
+      pickupPointId: p.pickupPointId,
+      status: resolveEffectiveQrStatus(p.status as 'active' | 'redeemed' | 'expired' | 'revoked', p.validUntil),
+      validFrom: p.validFrom.toISOString(),
+      validUntil: p.validUntil.toISOString(),
+      createdAt: p.createdAt.toISOString(),
+      revokedAt: p.revokedAt ? p.revokedAt.toISOString() : null,
+      revokedReason: p.revokedReason || null,
+      redeemedAt: p.redeemedAt ? p.redeemedAt.toISOString() : null,
+      redeemedByRiderId: p.redeemedByRiderId || null,
+    }));
+
+    const duplicateAttempts = events.filter((e) => e.errorCode === 'ALREADY_REDEEMED').length;
+    const invalidAttempts = events.filter((e) => e.errorCode === 'INVALID_QR').length;
+    const rejectedTotal = events.filter((e) => e.result === 'rejected').length;
+    const overrideTotal = events.filter((e) => e.result === 'override').length;
+
+    return {
+      summary: {
+        totalPasses: safePasses.length,
+        activePasses: safePasses.filter((p) => p.status === 'active').length,
+        redeemedPasses: safePasses.filter((p) => p.status === 'redeemed').length,
+        revokedPasses: safePasses.filter((p) => p.status === 'revoked').length,
+        expiredPasses: safePasses.filter((p) => p.status === 'expired').length,
+        rejectedAttempts: rejectedTotal,
+        duplicateAttempts,
+        invalidAttempts,
+        overrideEvents: overrideTotal,
+      },
+      passes: safePasses,
+      events: events.map((e) => ({
+        ...e,
+        createdAt: e.createdAt.toISOString(),
+      })),
+      orders: allOrders.map((o) => ({
+        orderId: o.orderId,
+        studentId: o.studentId,
+        studentName: o.studentName,
+        dishName: o.dishName,
+        mealDate: o.mealDate,
+        slotId: o.slotId,
+        pickupPointId: o.pickupPointId,
+        pickupPointName: o.pickupPointName,
+        status: o.status,
+        riderId: o.riderId,
+        verifiedByRiderId: o.verifiedByRiderId,
+        qrVerifiedAt: o.qrVerifiedAt ? o.qrVerifiedAt.toISOString() : null,
+      })),
+    };
+  },
+
+  async manualHandoverOverrideTx(params: {
+    orderId: string;
+    action: 'mark_delivered' | 'revoke_pass';
+    reason: string;
+    actor: string;
+    ip: string;
+    correlationId?: string;
+  }) {
+    const reason = params.reason.trim();
+    if (reason.length < 10) {
+      return { ok: false as const, status: 400, error: 'Super Admin override requires a mandatory reason of at least 10 characters.' };
+    }
+    const db = getDb();
+    const correlationId = params.correlationId || makeCorrelationId();
+
+    return db.transaction(async (tx) => {
+      const ordRows = await tx.execute(sql`SELECT * FROM orders WHERE order_id = ${params.orderId} FOR UPDATE`);
+      const ord = ordRows.rows[0] as
+        | {
+            order_id: string;
+            student_id: string;
+            meal_date: string;
+            slot_id: string;
+            pickup_point_id: string;
+            rider_id: string;
+            status: string;
+          }
+        | undefined;
+      if (!ord) {
+        return { ok: false as const, status: 404, error: 'Order not found.' };
+      }
+
+      const now = new Date();
+      let affectedPassId: string | null = null;
+
+      if (params.action === 'revoke_pass') {
+        const revoked = await tx
+          .update(qrPasses)
+          .set({ status: 'revoked', revokedAt: now, revokedReason: `super_admin_override:${reason}` })
+          .where(and(eq(qrPasses.orderId, ord.order_id), eq(qrPasses.status, 'active')))
+          .returning();
+        affectedPassId = revoked[0]?.passId || null;
+      } else if (params.action === 'mark_delivered') {
+        if (ord.status === 'delivered') {
+          return { ok: false as const, status: 409, error: 'Order is already marked delivered.' };
+        }
+        await tx
+          .update(orders)
+          .set({ status: 'delivered', qrVerifiedAt: now, verifiedByRiderId: `SA:${params.actor}` })
+          .where(eq(orders.orderId, ord.order_id));
+
+        const activePass = await tx
+          .update(qrPasses)
+          .set({ status: 'revoked', revokedAt: now, revokedReason: `super_admin_mark_delivered:${reason}` })
+          .where(and(eq(qrPasses.orderId, ord.order_id), eq(qrPasses.status, 'active')))
+          .returning();
+        affectedPassId = activePass[0]?.passId || null;
+      } else {
+        return { ok: false as const, status: 400, error: 'Invalid override action.' };
+      }
+
+      const eventId = `EVT-${crypto.randomUUID()}`;
+      await tx.insert(deliveryEvents).values({
+        eventId,
+        orderId: ord.order_id,
+        passId: affectedPassId,
+        studentId: ord.student_id,
+        riderId: ord.rider_id,
+        actorId: params.actor,
+        actorRole: 'super_admin',
+        pickupPointId: ord.pickup_point_id,
+        mealDate: ord.meal_date,
+        slotId: ord.slot_id,
+        result: 'override',
+        errorCode: params.action.toUpperCase(),
+        failureReason: reason,
+        correlationId,
+      });
+
+      await tx.insert(auditLogs).values({
+        id: `aud_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+        actor: params.actor,
+        action: `SA_QR_OVERRIDE_${params.action.toUpperCase()}`,
+        outcome: 'success',
+        ip: params.ip,
+        detail: `Super Admin override (${params.action}) on ${ord.order_id}: ${reason}`,
+      });
+
+      return { ok: true as const, status: 200, eventId, correlationId, orderId: ord.order_id, action: params.action };
+    });
   },
 };
