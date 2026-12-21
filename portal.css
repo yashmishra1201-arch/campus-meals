@@ -69,9 +69,10 @@ body.cm-drawer-open { overflow: hidden; }
   justify-content: space-between;
   gap: 16px;
 }
-.cm-brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; color: var(--cm-ink); }
-.cm-brand-logo { height: 38px; width: auto; display: block; object-fit: contain; }
-.cm-portal-shell.cm-sidebar-collapsed .cm-brand-logo { height: 30px; width: 30px; object-fit: cover; object-position: 12% center; border-radius: 7px; }
+.cm-brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; color: var(--cm-ink); flex-shrink: 0; }
+.cm-brand-logo { height: 42px; width: auto; max-width: 190px; display: block; object-fit: contain; mix-blend-mode: multiply; }
+.cm-portal-sidebar .cm-brand-logo { height: 38px; max-width: 165px; }
+.cm-portal-shell.cm-sidebar-collapsed .cm-brand-logo { height: 34px; width: 34px; max-width: 34px; object-fit: cover; object-position: left center; border-radius: 8px; }
 .cm-brand-mark {
   width: 36px; height: 36px; border-radius: 10px;
   background: var(--cm-orange); color: var(--cm-white);
