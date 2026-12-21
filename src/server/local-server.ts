@@ -127,7 +127,13 @@ async function readJsonBody(req: http.IncomingMessage): Promise<Record<string, u
   }
   const raw = Buffer.concat(chunks).toString('utf8').trim();
   if (!raw) return {};
-  return JSON.parse(raw) as Record<string, unknown>;
+  try {
+    return JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    const err = new Error('Invalid JSON request body.') as Error & { httpStatus?: number };
+    err.httpStatus = 400;
+    throw err;
+  }
 }
 
 function getRedirectUri(req: http.IncomingMessage): string {
@@ -2095,7 +2101,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     sendJson(res, 404, { error: `Unknown API route: ${method} ${p}` });
   } catch (err) {
     const error = err as Error & { httpStatus?: number };
-    const status = error.httpStatus === 401 ? 401 : 500;
+    const status = error.httpStatus === 400 || error.httpStatus === 401 ? error.httpStatus : 500;
     sendJson(res, status, { error: error.message || 'Internal server error' });
   }
 }
