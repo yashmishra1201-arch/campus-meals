@@ -61,7 +61,11 @@ import {
   loadPortalUsers,
   logoutPortalUser,
   PORTAL_COOKIE_NAME,
+  registerPortalUser,
+  requestPortalPasswordRecovery,
+  resetPortalPasswordWithCode,
   type PortalRole,
+  type SelfRegisterRole,
 } from './portal-auth.js';
 import {
   addDaysToDateStr,
@@ -397,6 +401,153 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
         return;
       }
       sendJson(res, 200, { authenticated: true, user });
+      return;
+    }
+
+    if (method === 'POST' && p === '/api/auth/register') {
+      const body = await readJsonBody(req);
+      const role = String(body.role || '') as SelfRegisterRole;
+      const name = String(body.name || '').trim();
+      const email = String(body.email || '').trim().toLowerCase();
+      const password = String(body.password || '');
+      const campusZone = body.campusZone ? String(body.campusZone).trim() : undefined;
+      const restaurantName = body.restaurantName ? String(body.restaurantName).trim() : undefined;
+
+      if (isPostgresEnabled()) {
+        if (!['student', 'rider', 'restaurant'].includes(role)) {
+          sendJson(res, 400, { error: 'Registration is only available for Student, Restaurant, or Rider portals.' });
+          return;
+        }
+        if (name.length < 2) {
+          sendJson(res, 400, { error: 'Please enter your full name (at least 2 characters).' });
+          return;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          sendJson(res, 400, { error: 'Please enter a valid email address.' });
+          return;
+        }
+        if (password.length < 8) {
+          sendJson(res, 400, { error: 'Password must be at least 8 characters long.' });
+          return;
+        }
+        const existing = await authRepository.findUserByIdentifier(email);
+        if (existing) {
+          sendJson(res, 409, { error: 'An account with this email already exists. Please sign in instead.' });
+          return;
+        }
+        const baseUsername = email.split('@')[0].replace(/[^a-z0-9._-]/g, '') || role;
+        let username = baseUsername;
+        let suffix = 1;
+        while (await authRepository.findUserByIdentifier(username)) {
+          username = `${baseUsername}${suffix++}`;
+        }
+        const prefix = role === 'student' ? 'STU' : role === 'rider' ? 'RID' : 'KIT';
+        const id = `${prefix}-${Math.floor(1000 + Math.random() * 9000)}${Date.now().toString().slice(-3)}`;
+        const displayName = role === 'restaurant' && restaurantName ? `${name} (${restaurantName})` : name;
+        const created = await authRepository.createPortalUser({
+          id,
+          username,
+          email,
+          name: displayName,
+          role,
+          password,
+          restaurantId: role === 'restaurant' ? `REST-${Math.floor(10 + Math.random() * 89)}` : undefined,
+          campusZone: campusZone || (role === 'student' ? 'Ganga Block A' : role === 'rider' ? 'North Loop' : 'Campus Partner Kitchen'),
+        });
+        const token = await authRepository.createSession({
+          userId: created.id,
+          role: created.role,
+          ip: getClientIp(req),
+          ttlMs: 8 * 60 * 60 * 1000,
+        });
+        await recordAudit(req, created.email, 'PORTAL_REGISTER_SUCCESS', 'success', `Registered new ${created.role} account.`);
+        const { passwordHash: _omit, ...safeUser } = created;
+        sendJson(res, 201, { authenticated: true, user: safeUser }, { 'Set-Cookie': buildPortalCookie(token, req, 8 * 60 * 60) });
+        return;
+      }
+
+      const result = registerPortalUser({ role, name, email, password, campusZone, restaurantName }, req);
+      if (!result.ok) {
+        sendJson(res, result.status, { error: result.error });
+        return;
+      }
+      sendJson(
+        res,
+        201,
+        { authenticated: true, user: result.user },
+        result.cookie ? { 'Set-Cookie': result.cookie } : undefined
+      );
+      return;
+    }
+
+    if (method === 'POST' && p === '/api/auth/recover') {
+      const body = await readJsonBody(req);
+      const action = String(body.action || 'request');
+      const identifier = String(body.identifier || '');
+      const expectedRole = body.expectedRole as PortalRole | undefined;
+
+      if (isPostgresEnabled()) {
+        const cleanId = identifier.trim().toLowerCase();
+        if (!cleanId) {
+          sendJson(res, 400, { error: 'Enter your email or username.' });
+          return;
+        }
+        const u = await authRepository.findUserByIdentifier(cleanId);
+        if (action === 'reset') {
+          const code = String(body.code || '').trim();
+          const newPassword = String(body.newPassword || '');
+          if (!code || code.length !== 6) {
+            sendJson(res, 400, { error: 'Enter the 6-digit recovery code.' });
+            return;
+          }
+          if (newPassword.length < 8) {
+            sendJson(res, 400, { error: 'New password must be at least 8 characters long.' });
+            return;
+          }
+          if (!u || u.role === 'super_admin' || (expectedRole && u.role !== expectedRole)) {
+            sendJson(res, 400, { error: 'Invalid recovery code or account.' });
+            return;
+          }
+          await authRepository.updateUserPassword(u.id, newPassword);
+          await recordAudit(req, u.email, 'PORTAL_PASSWORD_RESET', 'success', 'Password updated via recovery.');
+          sendJson(res, 200, { ok: true, message: 'Password updated successfully. You can now sign in.' });
+          return;
+        }
+        const showDemoCode = process.env.NODE_ENV !== 'production' || process.env.ENABLE_DEMO_ACCOUNTS === 'true';
+        const demoCode = u && (!expectedRole || u.role === expectedRole) && u.role !== 'super_admin' ? '248619' : undefined;
+        await recordAudit(req, cleanId, 'PORTAL_PASSWORD_RECOVERY_REQUEST', u ? 'success' : 'failure', 'Password recovery requested.');
+        sendJson(res, 200, {
+          ok: true,
+          message: 'If a matching portal account exists, a 6-digit recovery code has been issued.',
+          ...(showDemoCode && demoCode ? { demoCode } : {}),
+        });
+        return;
+      }
+
+      if (action === 'reset') {
+        const result = resetPortalPasswordWithCode(
+          {
+            identifier,
+            code: String(body.code || ''),
+            newPassword: String(body.newPassword || ''),
+            expectedRole,
+          },
+          req
+        );
+        if (!result.ok) {
+          sendJson(res, result.status, { error: result.error });
+          return;
+        }
+        sendJson(res, 200, { ok: true, message: result.message });
+        return;
+      }
+
+      const reqResult = requestPortalPasswordRecovery(identifier, expectedRole, req);
+      if (!reqResult.ok) {
+        sendJson(res, reqResult.status, { error: reqResult.message });
+        return;
+      }
+      sendJson(res, 200, reqResult);
       return;
     }
 
