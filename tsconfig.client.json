@@ -1,0 +1,27 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["@webgpu/types"],
+    "skipLibCheck": true,
+    "strict": true,
+    "noImplicitAny": true,
+    "noEmitOnError": true,
+    "removeComments": false,
+    "sourceMap": false,
+    "rootDir": "./src",
+    "outDir": "dist-client"
+  },
+  "include": [
+    "src/public-home.ts",
+    "src/login.ts",
+    "src/portal-student.ts",
+    "src/portal-rider.ts",
+    "src/portal-restaurant.ts",
+    "src/portal-admin.ts",
+    "src/super-admin-login.ts",
+    "src/super-admin.ts"
+  ]
+}

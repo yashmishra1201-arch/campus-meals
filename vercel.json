@@ -1,5 +1,22 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm run build",
-  "outputDirectory": "public"
+  "outputDirectory": "public",
+  "functions": {
+    "api/index.ts": {
+      "includeFiles": "public/**"
+    }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index" },
+    { "source": "/login", "destination": "/api/index" },
+    { "source": "/login/(.*)", "destination": "/api/index" },
+    { "source": "/contact", "destination": "/api/index" },
+    { "source": "/student", "destination": "/api/index" },
+    { "source": "/rider", "destination": "/api/index" },
+    { "source": "/restaurant", "destination": "/api/index" },
+    { "source": "/admin", "destination": "/api/index" },
+    { "source": "/super-admin", "destination": "/api/index" },
+    { "source": "/super-admin/(.*)", "destination": "/api/index" }
+  ]
 }

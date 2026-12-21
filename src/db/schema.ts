@@ -335,6 +335,14 @@ export const mcpOauthClients = pgTable('mcp_oauth_clients', {
   registeredAt: timestamp('registered_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const mcpOauthStates = pgTable('mcp_oauth_states', {
+  state: text('state').primaryKey(),
+  codeVerifier: text('code_verifier').notNull(),
+  redirectUri: text('redirect_uri').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+});
+
 export const systemSettings = pgTable('system_settings', {
   id: text('id').primaryKey(), // 'default'
   campusName: text('campus_name').notNull(),

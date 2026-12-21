@@ -121,6 +121,10 @@ function sendHtml(res: http.ServerResponse, status: number, html: string): void 
 }
 
 async function readJsonBody(req: http.IncomingMessage): Promise<Record<string, unknown>> {
+  const preParsed = (req as unknown as { body?: unknown }).body;
+  if (preParsed && typeof preParsed === 'object' && !Buffer.isBuffer(preParsed)) {
+    return preParsed as Record<string, unknown>;
+  }
   const chunks: Buffer[] = [];
   for await (const chunk of req) {
     chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
@@ -1494,7 +1498,21 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
         return;
       }
 
-      await completeOAuthPkce(code, state);
+      try {
+        await completeOAuthPkce(code, state);
+      } catch (err) {
+        const msg = (err as Error).message || 'OAuth callback failed.';
+        const isClientErr = msg.includes('Invalid or expired OAuth state') || msg.includes('not found');
+        sendHtml(
+          res,
+          isClientErr ? 400 : 502,
+          `<!doctype html><html><body style="font-family:sans-serif;padding:32px;color:#282C3F">
+            <h2>Swiggy MCP Authorization Failed</h2>
+            <p>${isClientErr ? 'Invalid or expired OAuth state parameter.' : 'OAuth token exchange failed.'}</p>
+          </body></html>`
+        );
+        return;
+      }
       sendHtml(
         res,
         200,
@@ -2100,7 +2118,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
   }
 }
 
-async function handleHttp(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+export async function handleHttp(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   const url = new URL(req.url || '/', `http://${req.headers.host || `localhost:${PORT}`}`);
   if (url.pathname.startsWith('/api/')) {
     await handleApi(req, res, url);
@@ -2178,27 +2196,36 @@ async function handleHttp(req: http.IncomingMessage, res: http.ServerResponse): 
   serveStatic(url.pathname, res);
 }
 
-const server = http.createServer((req, res) => {
-  void handleHttp(req, res);
-});
+let seedPromise: Promise<void> | null = null;
 
-validateDatabaseStartupConfig();
+export async function ensurePostgresReady(): Promise<void> {
+  if (!seedPromise) {
+    validateDatabaseStartupConfig();
+    seedPromise = ensurePostgresDefaultsSeeded().catch((err) => {
+      console.error('Failed to seed PostgreSQL defaults:', (err as Error).message);
+      if (process.env.NODE_ENV === 'production' && !process.env.VERCEL) process.exit(1);
+      seedPromise = null;
+    });
+  }
+  return seedPromise;
+}
 
-ensurePostgresDefaultsSeeded()
-  .catch((err) => {
-    console.error('Failed to seed PostgreSQL defaults:', (err as Error).message);
-    if (process.env.NODE_ENV === 'production') process.exit(1);
-  })
-  .finally(() => {
+if (process.env.VERCEL !== '1') {
+  const server = http.createServer((req, res) => {
+    void handleHttp(req, res);
+  });
+
+  void ensurePostgresReady().finally(() => {
     server.listen(PORT, () => {
       console.log(`Campus Meals server listening on http://localhost:${PORT} (persistence=${isPostgresEnabled() ? 'postgres' : 'json'})`);
     });
   });
 
-const shutdown = async () => {
-  server.close();
-  await closeDatabasePool();
-  process.exit(0);
-};
-process.on('SIGINT', () => void shutdown());
-process.on('SIGTERM', () => void shutdown());
+  const shutdown = async () => {
+    server.close();
+    await closeDatabasePool();
+    process.exit(0);
+  };
+  process.on('SIGINT', () => void shutdown());
+  process.on('SIGTERM', () => void shutdown());
+}
