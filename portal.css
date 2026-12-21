@@ -69,10 +69,17 @@ body.cm-drawer-open { overflow: hidden; }
   justify-content: space-between;
   gap: 16px;
 }
-.cm-brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; color: var(--cm-ink); flex-shrink: 0; }
-.cm-brand-logo { height: 42px; width: auto; max-width: 190px; display: block; object-fit: contain; mix-blend-mode: multiply; }
-.cm-portal-sidebar .cm-brand-logo { height: 38px; max-width: 165px; }
-.cm-portal-shell.cm-sidebar-collapsed .cm-brand-logo { height: 34px; width: 34px; max-width: 34px; object-fit: cover; object-position: left center; border-radius: 8px; }
+.cm-brand { display: inline-flex; align-items: center; gap: 11px; font-weight: 800; font-size: 18px; color: var(--cm-ink); flex-shrink: 0; text-decoration: none; }
+.cm-brand-icon { width: 40px; height: 40px; border-radius: 10px; object-fit: contain; display: block; flex-shrink: 0; }
+.cm-brand-wordmark { display: flex; flex-direction: column; line-height: 1.08; }
+.cm-brand-wordmark strong { font-family: "Manrope", -apple-system, BlinkMacSystemFont, sans-serif; font-size: 19px; font-weight: 800; letter-spacing: -0.025em; color: #171717; }
+.cm-brand-wordmark strong span { color: #C84B00; }
+.cm-brand-wordmark small { font-family: "Manrope", -apple-system, BlinkMacSystemFont, sans-serif; font-size: 10.5px; font-weight: 600; color: #595D6B; letter-spacing: 0.01em; margin-top: 2px; }
+.cm-portal-sidebar .cm-brand-icon { width: 36px; height: 36px; }
+.cm-portal-sidebar .cm-brand-wordmark strong { font-size: 17px; }
+.cm-portal-sidebar .cm-brand-wordmark small { font-size: 9.5px; }
+.cm-portal-shell.cm-sidebar-collapsed .cm-brand-wordmark { display: none; }
+.cm-portal-shell.cm-sidebar-collapsed .cm-brand-icon { width: 34px; height: 34px; }
 .cm-brand-mark {
   width: 36px; height: 36px; border-radius: 10px;
   background: var(--cm-orange); color: var(--cm-white);
