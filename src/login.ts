@@ -98,6 +98,15 @@ let recoverStage: 'request' | 'reset' = 'request';
 let demoAccounts: DemoAccount[] = [];
 let lastFocusedEl: HTMLElement | null = null;
 
+// Sticky header scroll polish
+const gwHeader = document.getElementById('gwHeader');
+const syncHeaderScroll = () => {
+  if (!gwHeader) return;
+  gwHeader.classList.toggle('is-scrolled', window.scrollY > 8);
+};
+window.addEventListener('scroll', syncHeaderScroll, { passive: true });
+syncHeaderScroll();
+
 // Mobile navigation
 const mobileMenuBtn = document.getElementById('gwMobileMenuBtn') as HTMLButtonElement | null;
 const mobileNav = document.getElementById('gwMobileNav') as HTMLElement | null;

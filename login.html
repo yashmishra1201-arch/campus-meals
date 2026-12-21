@@ -12,7 +12,7 @@
 </head>
 <body class="cm-gateway-body">
   <!-- 1. NAVIGATION -->
-  <header class="cm-gw-nav">
+  <header class="cm-gw-nav" id="gwHeader">
     <div class="cm-gw-nav-inner">
       <a class="cm-brand" href="/">
         <span class="cm-brand-mark">CM</span>
@@ -54,48 +54,42 @@
       <div class="cm-gw-container cm-gw-hero-grid">
         <div class="cm-gw-hero-copy">
           <span class="cm-gw-badge">YOUR CAMPUS DINING ECOSYSTEM</span>
-          <h1 id="gwHeroTitle">Welcome to Campus Meals</h1>
+          <h1 id="gwHeroTitle">Welcome to <span class="cm-gw-highlight">Campus Meals</span></h1>
           <p class="cm-gw-subheading">One campus. Three portals. A smarter way to eat, serve and deliver.</p>
           <p class="cm-gw-description">Choose your portal to access your personalized campus dining experience.</p>
         </div>
 
-        <div class="cm-gw-hero-art" aria-hidden="true">
-          <svg viewBox="0 0 420 260" fill="none" xmlns="http://www.w3.org/2000/svg" class="cm-gw-illustration">
-            <rect x="16" y="16" width="388" height="228" rx="22" fill="#FFFFFF" stroke="#F0E8E1" stroke-width="1.5" />
-            <circle cx="348" cy="64" r="46" fill="#FFF4EB" />
-            <circle cx="76" cy="196" r="34" fill="#EFF6FF" />
-
-            <!-- Connected ecosystem nodes -->
-            <path d="M114 96 C 166 96, 174 132, 210 132" stroke="#F0E8E1" stroke-width="2" stroke-dasharray="4 4" />
-            <path d="M306 96 C 254 96, 246 132, 210 132" stroke="#F0E8E1" stroke-width="2" stroke-dasharray="4 4" />
-            <path d="M210 132 L 210 182" stroke="#F0E8E1" stroke-width="2" stroke-dasharray="4 4" />
-
-            <!-- Student Node -->
-            <rect x="38" y="64" width="108" height="62" rx="14" fill="#FFF9F4" stroke="#FC8019" stroke-opacity="0.45" stroke-width="1.2" />
-            <circle cx="62" cy="95" r="13" fill="#FC8019" fill-opacity="0.14" />
-            <path d="M56 95 L60 99 L68 91" stroke="#FC8019" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-            <rect x="83" y="84" width="48" height="7" rx="3.5" fill="#171717" fill-opacity="0.85" />
-            <rect x="83" y="97" width="36" height="5" rx="2.5" fill="#737373" fill-opacity="0.45" />
-
-            <!-- Kitchen Node -->
-            <rect x="274" y="64" width="108" height="62" rx="14" fill="#FAFAFA" stroke="#171717" stroke-opacity="0.2" stroke-width="1.2" />
-            <circle cx="298" cy="95" r="13" fill="#171717" fill-opacity="0.08" />
-            <rect x="292" y="89" width="12" height="12" rx="3" stroke="#171717" stroke-width="1.7" />
-            <rect x="319" y="84" width="48" height="7" rx="3.5" fill="#171717" fill-opacity="0.85" />
-            <rect x="319" y="97" width="34" height="5" rx="2.5" fill="#737373" fill-opacity="0.45" />
-
-            <!-- Center Hub Pill -->
-            <rect x="160" y="112" width="100" height="40" rx="20" fill="#171717" />
-            <circle cx="182" cy="132" r="9" fill="#FC8019" />
-            <rect x="197" y="128" width="46" height="8" rx="4" fill="#FFFFFF" fill-opacity="0.9" />
-
-            <!-- Rider Node -->
-            <rect x="142" y="176" width="136" height="48" rx="14" fill="#F8FAFC" stroke="#2563EB" stroke-opacity="0.3" stroke-width="1.2" />
-            <circle cx="166" cy="200" r="12" fill="#2563EB" fill-opacity="0.12" />
-            <circle cx="166" cy="200" r="4" fill="#2563EB" />
-            <rect x="186" y="191" width="68" height="7" rx="3.5" fill="#171717" fill-opacity="0.85" />
-            <rect x="186" y="203" width="46" height="5" rx="2.5" fill="#737373" fill-opacity="0.45" />
-          </svg>
+        <div class="cm-gw-hero-art" aria-label="Campus Meals ecosystem preview">
+          <div class="cm-gw-editorial-frame">
+            <img
+              src="/assets/hero-meal.jpg"
+              alt="Freshly prepared Indian campus dinner bowl with rajma, basmati rice, paneer tikka and paratha"
+              class="cm-gw-editorial-photo"
+            />
+            <div class="cm-gw-editorial-overlay">
+              <div class="cm-gw-eco-step">
+                <span class="cm-gw-eco-dot cm-eco-kitchen" aria-hidden="true"></span>
+                <div>
+                  <strong>Kitchen Batch</strong>
+                  <span>Consolidated 8:01 PM prep</span>
+                </div>
+              </div>
+              <div class="cm-gw-eco-step">
+                <span class="cm-gw-eco-dot cm-eco-rider" aria-hidden="true"></span>
+                <div>
+                  <strong>Hostel Gate Loop</strong>
+                  <span>Ganga Block A · 10:00 PM</span>
+                </div>
+              </div>
+              <div class="cm-gw-eco-step">
+                <span class="cm-gw-eco-dot cm-eco-student" aria-hidden="true"></span>
+                <div>
+                  <strong>QR Handover</strong>
+                  <span>Student meal pass verified</span>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -113,7 +107,7 @@
                   <path d="M6 12v5c3 3 9 3 12 0v-5" />
                 </svg>
               </div>
-              <span class="cm-portal-tag cm-portal-tag-student">Most Popular</span>
+              <span class="cm-portal-tag cm-portal-tag-student">MOST POPULAR</span>
             </div>
 
             <div class="cm-portal-header">
