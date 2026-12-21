@@ -70,6 +70,58 @@ export const authRepository = {
     return created || null;
   },
 
+  /**
+   * Explicitly synchronizes the Super Admin record with configured credentials.
+   * Intended for administrative CLI/sync use only — never called automatically on startup.
+   */
+  async syncSuperAdminFromEnv(): Promise<{ status: 'created' | 'updated' | 'unchanged' | 'unconfigured'; username?: string }> {
+    const username = process.env.SUPER_ADMIN_USERNAME?.trim();
+    const pass = process.env.SUPER_ADMIN_PASSWORD;
+    const envHash = process.env.SUPER_ADMIN_PASSWORD_HASH?.trim();
+    if (!username || (!pass && !envHash)) {
+      return { status: 'unconfigured' };
+    }
+
+    const db = getDb();
+    const existing = await db.select().from(users).where(eq(users.role, 'super_admin')).limit(1);
+    const nextHash = envHash || hashPasswordScrypt(pass!);
+
+    if (!existing[0]) {
+      await db.insert(users).values({
+        id: 'SA-001',
+        username,
+        email: `${username}@superadmin.campusmeals.local`,
+        name: 'Super Admin',
+        role: 'super_admin',
+        status: 'active',
+        passwordHash: nextHash,
+      });
+      return { status: 'created', username };
+    }
+
+    const current = existing[0];
+    const sameUsername = current.username === username;
+    const samePassword = pass ? verifyPasswordScrypt(pass, current.passwordHash) : current.passwordHash === envHash;
+    if (sameUsername && samePassword && current.status === 'active') {
+      return { status: 'unchanged', username };
+    }
+
+    await db
+      .update(users)
+      .set({
+        username,
+        email: `${username}@superadmin.campusmeals.local`,
+        passwordHash: nextHash,
+        status: 'active',
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, current.id));
+
+    // Invalidate existing Super Admin sessions after credential synchronization
+    await db.delete(sessions).where(eq(sessions.userId, current.id));
+    return { status: 'updated', username };
+  },
+
   async createSession(params: { userId: string; role: string; ip: string; ttlMs: number }) {
     const rawToken = crypto.randomBytes(32).toString('hex');
     const tokenHash = sha256Hex(rawToken);

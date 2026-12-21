@@ -9,7 +9,12 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:migrate-json": "tsc -p tsconfig.server.json && node dist-server/db/migrate-json.js",
-    "db:test": "tsc -p tsconfig.server.json && node dist-server/db/test-postgres.js"
+    "db:test": "tsc -p tsconfig.server.json && node dist-server/db/test-postgres.js",
+    "test:auth": "tsc -p tsconfig.server.json && node dist-server/server/test-auth-lockout.js",
+    "test:financial": "tsc -p tsconfig.server.json && node dist-server/server/test-financial-model.js",
+    "test:pickup": "tsc -p tsconfig.server.json && node dist-server/server/test-pickup-sync.js",
+    "test:qr": "tsc -p tsconfig.server.json && node dist-server/server/test-qr-handover.js",
+    "sa:sync": "tsc -p tsconfig.server.json && node dist-server/server/sync-super-admin.js"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
@@ -23,8 +28,11 @@
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
     "@vgpu/wgsl": "^0.6.0",
+    "@zxing/browser": "^0.2.1",
     "dotenv": "^18.0.10",
     "drizzle-orm": "^0.45.4",
+    "gsap": "^3.15.1",
+    "lucide": "^1.94.0",
     "motion": "^15.0.3",
     "vgpu": "^0.6.0",
     "ws": "^8.23.3"

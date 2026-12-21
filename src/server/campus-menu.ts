@@ -51,6 +51,26 @@ export function makeCampusMenuId(swiggyRestaurantId: string, swiggyItemId: strin
   return `CMK-M-${cleanRest}-${cleanItem}`;
 }
 
+/**
+ * Deduplicates menu entries by `(restaurantId, normalizedDishName)` while preserving
+ * legitimate variations across different restaurants or distinct dish names.
+ */
+export function deduplicateCampusDishes<
+  T extends { swiggyRestaurantId?: string; restaurantId?: string; name: string },
+>(items: T[]): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const item of items) {
+    const rest = (item.swiggyRestaurantId || item.restaurantId || 'default').trim().toLowerCase();
+    const dish = item.name.trim().toLowerCase();
+    const key = `${rest}::${dish}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+  return out;
+}
+
 export function upsertCampusMenuItem(input: {
   partnerId?: string;
   swiggyRestaurantId: string;
@@ -83,8 +103,13 @@ export function upsertCampusMenuItem(input: {
   const menu = loadCampusMenu();
   const now = new Date().toISOString();
   const campusMenuId = makeCampusMenuId(swiggyRestaurantId, swiggyItemId);
+  const normalizedName = name.toLowerCase();
   const existing = menu.find(
-    (m) => m.campusMenuId === campusMenuId || (m.swiggyRestaurantId === swiggyRestaurantId && m.swiggyItemId === swiggyItemId)
+    (m) =>
+      m.campusMenuId === campusMenuId ||
+      (m.swiggyRestaurantId === swiggyRestaurantId && m.swiggyItemId === swiggyItemId) ||
+      (m.swiggyRestaurantId.toLowerCase() === swiggyRestaurantId.toLowerCase() &&
+        m.name.trim().toLowerCase() === normalizedName)
   );
 
   if (existing) {
@@ -154,5 +179,5 @@ export function updateCampusMenuItem(
 }
 
 export function getPublishedCampusDishes(): CampusMenuEntry[] {
-  return loadCampusMenu().filter((m) => m.enabled && m.published);
+  return deduplicateCampusDishes(loadCampusMenu().filter((m) => m.enabled && m.published));
 }

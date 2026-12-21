@@ -127,11 +127,12 @@ export const subscriptions = pgTable(
     studentId: text('student_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    plan: text('plan').notNull(), // 3-day | 6-day | monthly
+    plan: text('plan').notNull(), // trial-1 | 5-night | 15-day | monthly (legacy: 3-day | 6-day)
     status: text('status').notNull(), // active | paused | expired | cancelled
     mealsTotal: integer('meals_total').notNull(),
     mealsRemaining: integer('meals_remaining').notNull(),
     priceInr: numeric('price_inr', { precision: 10, scale: 2 }).notNull(),
+    pricingVersion: integer('pricing_version').notNull().default(1),
     startDate: text('start_date').notNull(),
     endDate: text('end_date').notNull(),
     pausedUntil: text('paused_until'),
@@ -188,6 +189,9 @@ export const orders = pgTable(
     verifiedByRiderId: text('verified_by_rider_id'),
     riderId: text('rider_id').notNull(),
     amountInr: numeric('amount_inr', { precision: 10, scale: 2 }).notNull(),
+    addonType: text('addon_type').notNull().default('none'),
+    addonPriceInr: numeric('addon_price_inr', { precision: 10, scale: 2 }).notNull().default('0'),
+    pricingVersion: integer('pricing_version').notNull().default(1),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -298,6 +302,73 @@ export const failedHandovers = pgTable('failed_handovers', {
   qrSnippet: text('qr_snippet').notNull(),
 });
 
+export const qrPasses = pgTable(
+  'qr_passes',
+  {
+    passId: text('pass_id').primaryKey(),
+    orderId: text('order_id')
+      .notNull()
+      .references(() => orders.orderId, { onDelete: 'cascade' }),
+    studentId: text('student_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull(),
+    tokenCiphertext: text('token_ciphertext'),
+    tokenPrefix: text('token_prefix').notNull(),
+    mealDate: text('meal_date').notNull(),
+    slotId: text('slot_id').notNull(),
+    batchId: text('batch_id'),
+    pickupPointId: text('pickup_point_id').notNull(),
+    status: text('status').notNull().default('active'), // active | redeemed | expired | revoked
+    validFrom: timestamp('valid_from', { withTimezone: true }).notNull(),
+    validUntil: timestamp('valid_until', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    revokedReason: text('revoked_reason'),
+    redeemedAt: timestamp('redeemed_at', { withTimezone: true }),
+    redeemedByRiderId: text('redeemed_by_rider_id'),
+  },
+  (t) => [
+    uniqueIndex('qr_passes_token_hash_uidx').on(t.tokenHash),
+    uniqueIndex('qr_passes_one_active_per_order_uidx')
+      .on(t.orderId)
+      .where(sql`${t.status} = 'active'`),
+    index('qr_passes_order_idx').on(t.orderId),
+    index('qr_passes_student_idx').on(t.studentId),
+    index('qr_passes_date_idx').on(t.mealDate),
+    check('qr_passes_status_chk', sql`${t.status} IN ('active','redeemed','expired','revoked')`),
+    check('qr_passes_redeemed_ts_chk', sql`${t.status} <> 'redeemed' OR ${t.redeemedAt} IS NOT NULL`),
+  ]
+);
+
+export const deliveryEvents = pgTable(
+  'delivery_events',
+  {
+    eventId: text('event_id').primaryKey(),
+    orderId: text('order_id'),
+    passId: text('pass_id'),
+    studentId: text('student_id'),
+    riderId: text('rider_id'),
+    actorId: text('actor_id'),
+    actorRole: text('actor_role'),
+    batchId: text('batch_id'),
+    pickupPointId: text('pickup_point_id'),
+    mealDate: text('meal_date'),
+    slotId: text('slot_id'),
+    result: text('result').notNull(), // success | rejected | override | issued | revoked
+    errorCode: text('error_code'),
+    failureReason: text('failure_reason'),
+    correlationId: text('correlation_id').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('delivery_events_order_idx').on(t.orderId),
+    index('delivery_events_pass_idx').on(t.passId),
+    index('delivery_events_rider_idx').on(t.riderId),
+    index('delivery_events_created_idx').on(t.createdAt),
+  ]
+);
+
 export const contactInquiries = pgTable('contact_inquiries', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
@@ -351,4 +422,12 @@ export const systemSettings = pgTable('system_settings', {
   maintenanceMode: boolean('maintenance_mode').notNull().default(false),
   requirePartnerApprovalBeforeSync: boolean('require_partner_approval_before_sync').notNull().default(true),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const pricingVersions = pgTable('pricing_versions', {
+  version: integer('version').primaryKey(),
+  config: jsonb('config').$type<Record<string, unknown>>().notNull(),
+  updatedBy: text('updated_by').notNull(),
+  note: text('note').notNull().default(''),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });

@@ -4,24 +4,54 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Campus Operations Admin — Campus Meals</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/portal.css" />
   <link rel="stylesheet" href="/mcp-centre.css" />
   <script type="module" src="/dist-client/portal-admin.js"></script>
 </head>
 <body class="cm-portal-body">
   <div class="cm-portal-shell">
-    <aside class="cm-portal-sidebar">
-      <a class="cm-brand" href="/"><span class="cm-brand-mark">CM</span><span>Campus Meals</span></a>
-      <nav class="cm-portal-nav">
-        <button class="active" data-ad-tab="overview">Operations Overview</button>
-        <button data-ad-tab="orders">Orders &amp; Cancellations</button>
-        <button data-ad-tab="pickups">Pickup Points &amp; Slots</button>
-        <button data-ad-tab="directory">Students, Riders &amp; Kitchens</button>
-        <button data-ad-tab="mcp">Swiggy MCP Centre</button>
+    <aside class="cm-portal-sidebar cm-st-sidebar" id="portalSidebar" aria-label="Operations Admin navigation">
+      <div class="cm-st-sb-brand">
+        <a class="cm-brand" href="/">
+          <span class="cm-brand-mark">CM</span>
+          <span class="cm-st-sb-wordmark">
+            <strong>Campus Meals</strong>
+            <small>CAMPUS DINING</small>
+          </span>
+        </a>
+      </div>
+
+      <div class="cm-st-sb-profile" id="adSidebarProfile">
+        <span class="cm-st-sb-avatar" id="adSideAvatar" aria-hidden="true">OA</span>
+        <div class="cm-st-sb-user">
+          <strong id="adSideName">Ops Admin</strong>
+          <small id="adSideRole">Campus Operations</small>
+        </div>
+        <span class="cm-st-sb-dot" title="Active session" aria-hidden="true"></span>
+      </div>
+
+      <nav class="cm-portal-nav" aria-label="Operations Admin sections">
+        <button class="active" data-ad-tab="overview"><span data-cm-icon="dashboard" data-cm-icon-size="16"></span><span>Operations Overview</span></button>
+        <button data-ad-tab="financials"><span data-cm-icon="wallet" data-cm-icon-size="16"></span><span>Financials &amp; Margins</span></button>
+        <button data-ad-tab="orders"><span data-cm-icon="clipboard" data-cm-icon-size="16"></span><span>Orders &amp; Cancellations</span></button>
+        <button data-ad-tab="pickups"><span data-cm-icon="map-pin" data-cm-icon-size="16"></span><span>Pickup Points &amp; Slots</span></button>
+        <button data-ad-tab="directory"><span data-cm-icon="users" data-cm-icon-size="16"></span><span>Students, Riders &amp; Kitchens</span></button>
+        <button data-ad-tab="mcp"><span data-cm-icon="sparkles" data-cm-icon-size="16"></span><span>Swiggy MCP Centre</span></button>
       </nav>
-      <div style="display:flex;flex-direction:column;gap:8px">
-        <a class="cm-btn cm-btn-outline cm-btn-sm" href="/super-admin/login">Super Admin Portal</a>
-        <button class="cm-btn cm-btn-ghost cm-btn-sm" id="adLogoutBtn">Sign Out</button>
+
+      <div class="cm-st-sb-footer">
+        <div class="cm-st-sb-pickup" style="cursor:default">
+          <span data-cm-icon="activity" data-cm-icon-size="15"></span>
+          <span>
+            <small>Operations Scope</small>
+            <strong id="adSideContext">Campus Control</strong>
+          </span>
+        </div>
+        <a class="cm-btn cm-btn-outline cm-btn-sm" href="/super-admin/login" style="justify-content:flex-start"><span data-cm-icon="shield-check" data-cm-icon-size="15"></span><span>Super Admin Portal</span></a>
+        <button class="cm-btn cm-btn-ghost cm-btn-sm cm-st-sb-logout" id="adLogoutBtn"><span data-cm-icon="log-out" data-cm-icon-size="15"></span><span>Sign Out</span></button>
       </div>
     </aside>
 

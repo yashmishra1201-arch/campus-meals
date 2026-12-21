@@ -1,3 +1,5 @@
+import { Check, iconHtml, Star, X } from './ui/icons.js';
+
 /* =========================================================
    SWIGGY MCP RESTAURANT DISCOVERY & PARTNER MANAGEMENT CENTRE
    ========================================================= */
@@ -623,7 +625,7 @@ function renderDiscoverySection(): string {
           return `<article class="smcp-rest-card">
             <div class="smcp-rest-media">
               ${media}
-              ${r.rating ? `<span class="smcp-rating-badge">★ ${hEsc(r.rating)}</span>` : ''}
+              ${r.rating ? `<span class="smcp-rating-badge">${iconHtml(Star, { size: 12, className: 'cm-icon-filled' })} ${hEsc(r.rating)}</span>` : ''}
               ${r.isVeg ? `<span class="smcp-veg-badge">PURE VEG</span>` : ''}
             </div>
             <div class="smcp-rest-body">
@@ -640,7 +642,7 @@ function renderDiscoverySection(): string {
               <div class="smcp-rest-actions">
                 <button class="smcp-btn smcp-btn-primary" data-mcp-view-menu="${hEsc(r.swiggyRestaurantId)}">View Menu</button>
                 <button class="smcp-btn smcp-btn-ghost" data-mcp-shortlist="${hEsc(r.swiggyRestaurantId)}">${
-                  isShortlisted ? 'Shortlisted ✓' : 'Shortlist'
+                  isShortlisted ? `Shortlisted ${iconHtml(Check, { size: 13 })}` : 'Shortlist'
                 }</button>
                 <button class="smcp-btn smcp-btn-ghost" data-mcp-onboard="${hEsc(r.swiggyRestaurantId)}">${
                   isPartner ? 'In Pipeline' : 'Onboard'
@@ -688,7 +690,7 @@ function renderDiscoverySection(): string {
                 (s) => `<div class="smcp-shortlist-pill">
                   <div><strong>${hEsc(s.name)}</strong><small>${hEsc(s.area || s.swiggyRestaurantId)}</small></div>
                   <button class="smcp-btn smcp-btn-primary smcp-btn-xs" data-mcp-onboard-shortlist="${hEsc(s.swiggyRestaurantId)}">Onboard</button>
-                  <button class="smcp-btn smcp-btn-ghost smcp-btn-xs" data-mcp-unshortlist="${hEsc(s.swiggyRestaurantId)}">✕</button>
+                  <button class="smcp-btn smcp-btn-ghost smcp-btn-xs" aria-label="Remove ${hEsc(s.name)} from shortlist" data-mcp-unshortlist="${hEsc(s.swiggyRestaurantId)}">${iconHtml(X, { size: 14 })}</button>
                 </div>`
               )
               .join('')}
@@ -775,7 +777,7 @@ function renderRestaurantDetailsSection(): string {
       <h2>${hEsc(rest.name)}</h2>
       <p>${hEsc(rest.cuisines.join(' · ') || 'Cuisine info not provided')}</p>
       <div class="smcp-rest-meta">
-        ${rest.rating ? `<span class="smcp-rating-inline">★ ${hEsc(rest.rating)}</span>` : ''}
+        ${rest.rating ? `<span class="smcp-rating-inline">${iconHtml(Star, { size: 13, className: 'cm-icon-filled' })} ${hEsc(rest.rating)}</span>` : ''}
         ${rest.area ? `<span>${hEsc(rest.area)}</span>` : ''}
         ${rest.sla ? `<span>· ${hEsc(rest.sla)}</span>` : ''}
         ${rest.costForTwo ? `<span>· ${hEsc(rest.costForTwo)}</span>` : ''}

@@ -1,10 +1,12 @@
 import { initSwiggyMcpCentre, refreshMcpCentreData, renderSwiggyMcpCentre, setMcpSubTab } from './mcp-centre.js';
 import { escHtml, setAriaExpanded } from './ui/a11y.js';
+import { mountIcons } from './ui/icons.js';
 import { withButtonLoading } from './ui/view-states.js';
-import { animatePanelEnter } from './visual/motion-system.js';
+import { animatePanelEnter, animateSidebarEntrance } from './visual/motion-system.js';
 
 type SaView =
   | 'overview'
+  | 'financials'
   | 'mcp'
   | 'discovery'
   | 'partners'
@@ -13,6 +15,7 @@ type SaView =
   | 'orders'
   | 'integrations'
   | 'settings'
+  | 'qr-audit'
   | 'audit';
 
 interface SaUser {
@@ -73,6 +76,7 @@ interface SaOverview {
 
 const VIEW_TITLES: Record<SaView, string> = {
   overview: 'Overview',
+  financials: 'Consolidated Financial Control Centre',
   mcp: 'Swiggy MCP Centre',
   discovery: 'Restaurant Discovery',
   partners: 'Partner Management',
@@ -81,6 +85,7 @@ const VIEW_TITLES: Record<SaView, string> = {
   orders: 'Order Monitoring',
   integrations: 'Integrations',
   settings: 'System Settings',
+  'qr-audit': 'QR & Delivery Audit',
   audit: 'Security & Audit Logs',
 };
 
@@ -109,6 +114,96 @@ const saState = {
   auditLogs: [] as SaAuditLog[],
   auditSearch: '',
   auditOutcome: 'all' as 'all' | 'success' | 'failure' | 'blocked',
+  financials: null as {
+    pricingVersion: number;
+    summary: {
+      eligibleMeals: number;
+      deliveredMeals: number;
+      grossMealRevenueInr: number;
+      addonRevenueInr: number;
+      gmvInr: number;
+      averageSellingPriceInr: number;
+      swiggyCommissionRevenueInr: number;
+      partnerPayoutInr: number;
+      deliveryCostInr: number;
+      walletMcpReserveInr: number;
+      swiggyNetContributionCm1Inr: number;
+      fixedMonthlyOpsAssumedInr: number;
+      breakEvenMealsPerMonth: number;
+      projectedMonthlySwiggyCm1Inr: number;
+      projectedMonthlyEbitdaInr: number;
+    };
+    byCampus: Array<{ campus: string; meals: number; gmvInr: number }>;
+    byRestaurant: Array<{
+      restaurantId: string;
+      meals: number;
+      gmvInr: number;
+      partnerPayoutInr: number;
+      swiggyCommissionInr: number;
+      swiggyCm1Inr: number;
+    }>;
+    pricingConfig: {
+      version: number;
+      standardMealInr: number;
+      singleNightTrialInr: number;
+      monthlyMealRateInr: number;
+      addons: { none: number; egg: number; chicken: number };
+      plans: Record<string, { id: string; name: string; meals: number; days: number; priceInr: number; perMealInr: number }>;
+      unitEconomics: {
+        foodCogsInr: number;
+        packagingQrInr: number;
+        utilitiesSpoilageInr: number;
+        partnerNetPayoutInr: number;
+        partnerCm1Inr: number;
+        swiggyCommissionInr: number;
+        deliveryCostPilotInr: number;
+        walletMcpRefundReserveInr: number;
+        swiggyNetCm1Inr: number;
+        fixedMonthlyOpsInr: number;
+      };
+    };
+    versionHistory: Array<{ version: number; updatedAt: string; updatedBy: string; note: string }>;
+    financialAuditLogs: Array<{ id: string; timestamp: string; actor: string; action: string; outcome: string; detail: string }>;
+  } | null,
+  qrAudit: null as {
+    summary: {
+      totalPasses: number;
+      activePasses: number;
+      redeemedPasses: number;
+      revokedPasses: number;
+      expiredPasses: number;
+      rejectedAttempts: number;
+      duplicateAttempts: number;
+      invalidAttempts: number;
+      overrideEvents: number;
+    };
+    passes: Array<{
+      passId: string;
+      orderId: string;
+      studentId: string;
+      tokenPrefix: string;
+      mealDate: string;
+      slotId: string;
+      batchId: string | null;
+      pickupPointId: string;
+      status: string;
+      validUntil: string;
+      redeemedByRiderId: string | null;
+    }>;
+    events: Array<{
+      eventId: string;
+      orderId: string | null;
+      passId: string | null;
+      studentId: string | null;
+      riderId: string | null;
+      actorId: string | null;
+      result: string;
+      errorCode: string | null;
+      failureReason: string | null;
+      correlationId: string;
+      createdAt: string;
+    }>;
+  } | null,
   viewError: '',
 };
 
@@ -155,6 +250,10 @@ async function loadViewData(view: SaView): Promise<void> {
   } else if (view === 'settings') {
     const res = await saFetch<{ settings: SaSettings }>('/api/super-admin/settings');
     saState.settings = res.settings;
+  } else if (view === 'financials') {
+    saState.financials = await saFetch('/api/super-admin/financials');
+  } else if (view === 'qr-audit') {
+    saState.qrAudit = await saFetch('/api/super-admin/qr-audit');
   } else if (view === 'audit') {
     const res = await saFetch<{ logs: SaAuditLog[] }>('/api/super-admin/audit-logs');
     saState.auditLogs = res.logs;
@@ -415,6 +514,144 @@ function renderAudit(): string {
   </div>`;
 }
 
+function renderFinancials(): string {
+  const f = saState.financials;
+  if (!f) return '<div class="sa-card"><p class="sa-muted">Loading financial control centre…</p></div>';
+  const s = f.summary;
+  const pc = f.pricingConfig;
+  const ue = pc.unitEconomics;
+
+  return `
+    <div class="sa-kpi-grid">
+      <div class="sa-kpi-card"><span>Consolidated GMV</span><strong>₹${s.gmvInr.toLocaleString('en-IN')}</strong><small>Meals: ₹${s.grossMealRevenueInr.toLocaleString('en-IN')} · Add-ons: ₹${s.addonRevenueInr.toLocaleString('en-IN')}</small></div>
+      <div class="sa-kpi-card"><span>Swiggy Commission Rev</span><strong>₹${s.swiggyCommissionRevenueInr.toLocaleString('en-IN')}</strong><small>${s.eligibleMeals} eligible meals · ASP ₹${s.averageSellingPriceInr.toFixed(2)}</small></div>
+      <div class="sa-kpi-card"><span>Swiggy Net CM1</span><strong>₹${s.swiggyNetContributionCm1Inr.toLocaleString('en-IN')}</strong><small>₹${ue.swiggyNetCm1Inr.toFixed(2)}/meal · Rider cost: ₹${s.deliveryCostInr.toFixed(2)}</small></div>
+      <div class="sa-kpi-card"><span>Projected Monthly EBITDA</span><strong>₹${s.projectedMonthlyEbitdaInr.toLocaleString('en-IN')}</strong><small>Break-even: ${s.breakEvenMealsPerMonth} meals/mo (Fixed ops ₹${ue.fixedMonthlyOpsInr.toLocaleString('en-IN')})</small></div>
+    </div>
+
+    <div class="sa-grid-2" style="margin-top:16px">
+      <section class="sa-card">
+        <h3 style="margin:0 0 10px">Campus-Wise &amp; Restaurant-Wise Performance</h3>
+        <div class="sa-table-wrap">
+          <table class="sa-table">
+            <thead><tr><th>Segment</th><th>Meals</th><th>GMV</th><th>Payout / Comm.</th></tr></thead>
+            <tbody>
+              ${f.byCampus.map((c) => `<tr><td>Campus: <strong>${esc(c.campus)}</strong></td><td>${c.meals}</td><td>₹${c.gmvInr.toLocaleString('en-IN')}</td><td>—</td></tr>`).join('')}
+              ${f.byRestaurant.map((r) => `<tr><td>Kitchen: <code>${esc(r.restaurantId)}</code></td><td>${r.meals}</td><td>₹${r.gmvInr.toLocaleString('en-IN')}</td><td>Payout ₹${r.partnerPayoutInr.toLocaleString('en-IN')} · Comm ₹${r.swiggyCommissionInr.toLocaleString('en-IN')}</td></tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sa-card">
+        <h3 style="margin:0 0 10px">Active Subscription Catalogue (v${pc.version})</h3>
+        <div class="sa-table-wrap">
+          <table class="sa-table">
+            <thead><tr><th>Plan</th><th>Meals</th><th>Days</th><th>Total</th><th>Rate/Meal</th></tr></thead>
+            <tbody>
+              ${Object.values(pc.plans).map((p) => `<tr><td><strong>${esc(p.name)}</strong></td><td>${p.meals}</td><td>${p.days}</td><td>₹${p.priceInr}</td><td>₹${p.perMealInr}</td></tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <section class="sa-card" style="margin-top:16px">
+      <h3 style="margin:0 0 6px">Pricing &amp; Unit Economics Configuration (Creates New Version)</h3>
+      <p class="sa-muted" style="margin:0 0 14px">Changes apply to future orders and subscriptions only; historical records retain their original purchase terms.</p>
+      <div class="sa-settings-grid">
+        <label class="sa-field"><span>Standard Meal (₹)</span><input id="saFinStdMeal" type="number" step="0.01" value="${pc.standardMealInr}" /></label>
+        <label class="sa-field"><span>Single-Night Trial (₹)</span><input id="saFinTrial" type="number" step="0.01" value="${pc.singleNightTrialInr}" /></label>
+        <label class="sa-field"><span>Monthly Meal Rate (₹)</span><input id="saFinMonthlyRate" type="number" step="0.01" value="${pc.monthlyMealRateInr}" /></label>
+        <label class="sa-field"><span>Egg Upgrade (₹)</span><input id="saFinEgg" type="number" step="0.01" value="${pc.addons.egg}" /></label>
+        <label class="sa-field"><span>Chicken Upgrade (₹)</span><input id="saFinChicken" type="number" step="0.01" value="${pc.addons.chicken}" /></label>
+        <label class="sa-field"><span>Food COGS / Meal (₹)</span><input id="saFinCogs" type="number" step="0.01" value="${ue.foodCogsInr}" /></label>
+        <label class="sa-field"><span>Packaging + QR / Meal (₹)</span><input id="saFinPack" type="number" step="0.01" value="${ue.packagingQrInr}" /></label>
+        <label class="sa-field"><span>Utilities &amp; Spoilage / Meal (₹)</span><input id="saFinUtil" type="number" step="0.01" value="${ue.utilitiesSpoilageInr}" /></label>
+        <label class="sa-field"><span>Partner Net Payout / Meal (₹)</span><input id="saFinPayout" type="number" step="0.01" value="${ue.partnerNetPayoutInr}" /></label>
+        <label class="sa-field"><span>Swiggy Commission / Meal (₹)</span><input id="saFinComm" type="number" step="0.01" value="${ue.swiggyCommissionInr}" /></label>
+        <label class="sa-field"><span>Delivery Cost Pilot / Meal (₹)</span><input id="saFinDeliv" type="number" step="0.01" value="${ue.deliveryCostPilotInr}" /></label>
+        <label class="sa-field"><span>Wallet/MCP/Refund Reserve (₹)</span><input id="saFinReserve" type="number" step="0.01" value="${ue.walletMcpRefundReserveInr}" /></label>
+        <label class="sa-field"><span>Fixed Monthly Ops (₹)</span><input id="saFinFixedOps" type="number" step="1" value="${ue.fixedMonthlyOpsInr}" /></label>
+        <label class="sa-field"><span>Version Note</span><input id="saFinNote" type="text" placeholder="Reason for pricing update" /></label>
+      </div>
+      <div style="margin-top:12px"><button type="button" id="saSavePricingBtn" class="sa-btn sa-btn-primary">Publish New Pricing Version</button></div>
+    </section>
+
+    <div class="sa-grid-2" style="margin-top:16px">
+      <section class="sa-card">
+        <h3 style="margin:0 0 10px">Pricing Version History (${f.versionHistory.length})</h3>
+        <div class="sa-table-wrap"><table class="sa-table"><thead><tr><th>Ver</th><th>Updated By</th><th>Note</th><th>Timestamp</th></tr></thead><tbody>
+          ${f.versionHistory.map((v) => `<tr><td><strong>v${v.version}</strong></td><td>${esc(v.updatedBy)}</td><td>${esc(v.note)}</td><td>${new Date(v.updatedAt).toLocaleString()}</td></tr>`).join('')}
+        </tbody></table></div>
+      </section>
+      <section class="sa-card">
+        <h3 style="margin:0 0 10px">Financial Audit Logs (${f.financialAuditLogs.length})</h3>
+        ${
+          f.financialAuditLogs.length === 0
+            ? '<p class="sa-muted">No financial audit events recorded yet.</p>'
+            : `<div class="sa-table-wrap"><table class="sa-table"><thead><tr><th>Actor</th><th>Action</th><th>Detail</th><th>Time</th></tr></thead><tbody>
+                ${f.financialAuditLogs.map((a) => `<tr><td>${esc(a.actor)}</td><td><code>${esc(a.action)}</code></td><td>${esc(a.detail)}</td><td>${new Date(a.timestamp).toLocaleString()}</td></tr>`).join('')}
+              </tbody></table></div>`
+        }
+      </section>
+    </div>`;
+}
+
+function renderQrAudit(): string {
+  const qa = saState.qrAudit;
+  if (!qa) return '<div class="sa-card"><p class="sa-muted">Loading QR &amp; delivery audit data…</p></div>';
+  const s = qa.summary;
+  return `
+    <div class="sa-kpi-row">
+      <div class="sa-kpi"><span class="sa-eyebrow">Active Passes</span><strong class="sa-kpi-val">${s.activePasses}</strong><span class="sa-muted">${s.totalPasses} total issued</span></div>
+      <div class="sa-kpi"><span class="sa-eyebrow">Redeemed</span><strong class="sa-kpi-val">${s.redeemedPasses}</strong><span class="sa-muted">${s.revokedPasses} revoked · ${s.expiredPasses} expired</span></div>
+      <div class="sa-kpi"><span class="sa-eyebrow">Rejected Scans</span><strong class="sa-kpi-val">${s.rejectedAttempts}</strong><span class="sa-muted">${s.duplicateAttempts} duplicates · ${s.invalidAttempts} invalid</span></div>
+      <div class="sa-kpi"><span class="sa-eyebrow">SA Overrides</span><strong class="sa-kpi-val">${s.overrideEvents}</strong><span class="sa-muted">Immutable audit trail</span></div>
+    </div>
+
+    <section class="sa-card" style="margin-bottom:16px">
+      <h3 style="margin:0 0 6px">Restricted Super Admin Manual Override</h3>
+      <p class="sa-muted" style="margin:0 0 12px">Requires mandatory reason (min 10 chars). Every override is permanently logged with actor identity and correlation ID.</p>
+      <div class="sa-settings-grid">
+        <label class="sa-field"><span>Order ID</span><input id="saOverrideOrderInput" placeholder="ORD-…" /></label>
+        <label class="sa-field"><span>Action</span>
+          <select id="saOverrideActionSelect">
+            <option value="revoke_pass">Revoke Active QR Pass</option>
+            <option value="mark_delivered">Mark Order Delivered (Emergency)</option>
+          </select>
+        </label>
+        <label class="sa-field" style="grid-column:span 2"><span>Mandatory Audit Reason</span><input id="saOverrideReasonInput" placeholder="Detailed operational justification (min 10 chars)" /></label>
+      </div>
+      <div style="margin-top:12px"><button type="button" id="saOverrideSubmitBtn" class="sa-btn sa-btn-primary">Execute Audited Override</button></div>
+    </section>
+
+    <div class="sa-grid-2">
+      <section class="sa-card">
+        <h3 style="margin:0 0 10px">QR Passes (${qa.passes.length})</h3>
+        <div class="sa-table-wrap"><table class="sa-table"><thead><tr><th>Pass</th><th>Order</th><th>Prefix</th><th>Date</th><th>Status</th><th>Rider</th></tr></thead><tbody>
+          ${qa.passes
+            .slice(0, 40)
+            .map(
+              (p) => `<tr><td><code>${esc(p.passId.slice(0, 12))}</code></td><td><code>${esc(p.orderId)}</code></td><td><code>${esc(p.tokenPrefix)}</code></td><td>${esc(p.mealDate)}</td><td><strong>${esc(p.status)}</strong></td><td>${esc(p.redeemedByRiderId || '—')}</td></tr>`
+            )
+            .join('')}
+        </tbody></table></div>
+      </section>
+      <section class="sa-card">
+        <h3 style="margin:0 0 10px">Immutable Delivery Audit Events (${qa.events.length})</h3>
+        <div class="sa-table-wrap"><table class="sa-table"><thead><tr><th>Result</th><th>Order</th><th>Code / Reason</th><th>Actor</th><th>Time</th></tr></thead><tbody>
+          ${qa.events
+            .slice(0, 40)
+            .map(
+              (ev) => `<tr><td><strong>${esc(ev.result)}</strong></td><td><code>${esc(ev.orderId || '—')}</code></td><td>${esc(ev.failureReason || ev.errorCode || 'OK')}</td><td>${esc(ev.actorId || ev.riderId || '—')}</td><td>${new Date(ev.createdAt).toLocaleString()}</td></tr>`
+            )
+            .join('')}
+        </tbody></table></div>
+      </section>
+    </div>`;
+}
+
 function renderCurrentView(): void {
   const canvas = document.getElementById('saCanvas');
   const titleEl = document.getElementById('saTopTitle');
@@ -438,12 +675,14 @@ function renderCurrentView(): void {
   }
 
   if (saState.view === 'overview') canvas.innerHTML = renderOverview();
+  else if (saState.view === 'financials') canvas.innerHTML = renderFinancials();
   else if (saState.view === 'mcp' || saState.view === 'discovery' || saState.view === 'partners' || saState.view === 'menus') {
     canvas.innerHTML = renderSwiggyMcpCentre();
   } else if (saState.view === 'users') canvas.innerHTML = renderUsers();
   else if (saState.view === 'orders') canvas.innerHTML = renderOrders();
   else if (saState.view === 'integrations') canvas.innerHTML = renderIntegrations();
   else if (saState.view === 'settings') canvas.innerHTML = renderSettings();
+  else if (saState.view === 'qr-audit') canvas.innerHTML = renderQrAudit();
   else if (saState.view === 'audit') canvas.innerHTML = renderAudit();
 }
 
@@ -518,11 +757,17 @@ async function bootSuperAdmin(): Promise<void> {
     saState.expiresAt = me.expiresAt;
     const pill = document.getElementById('saUserPill');
     if (pill) pill.textContent = `${me.username} · Super Admin`;
+    const sideName = document.getElementById('saSideName');
+    const sideAvatar = document.getElementById('saSideAvatar');
+    if (sideName) sideName.textContent = me.username;
+    if (sideAvatar) sideAvatar.textContent = me.username.slice(0, 2).toUpperCase() || 'SA';
   } catch {
     return;
   }
 
   const drawer = setupMobileDrawer();
+  mountIcons(document);
+  animateSidebarEntrance(document.getElementById('saSidebar'));
 
   initSwiggyMcpCentre(toast, () => {
     if (['mcp', 'discovery', 'partners', 'menus'].includes(saState.view)) {
@@ -530,10 +775,12 @@ async function bootSuperAdmin(): Promise<void> {
     }
   });
 
-  document.getElementById('saLogoutBtn')?.addEventListener('click', async () => {
+  const handleSaLogout = async () => {
     await fetch('/api/super-admin/logout', { method: 'POST' });
     window.location.href = '/super-admin/login';
-  });
+  };
+  document.getElementById('saLogoutBtn')?.addEventListener('click', handleSaLogout);
+  document.getElementById('saSideLogoutBtn')?.addEventListener('click', handleSaLogout);
 
   document.addEventListener('input', (e) => {
     const t = e.target as HTMLInputElement | null;
@@ -603,6 +850,66 @@ async function bootSuperAdmin(): Promise<void> {
         if ((err as Error).message !== 'Action already in progress.') {
           toast((err as Error).message, 'error');
         }
+      }
+      return;
+    }
+
+    if (target.id === 'saOverrideSubmitBtn') {
+      const btn = target as HTMLButtonElement;
+      const orderId = (document.getElementById('saOverrideOrderInput') as HTMLInputElement | null)?.value.trim() || '';
+      const action = (document.getElementById('saOverrideActionSelect') as HTMLSelectElement | null)?.value || 'revoke_pass';
+      const reason = (document.getElementById('saOverrideReasonInput') as HTMLInputElement | null)?.value.trim() || '';
+      if (!orderId || reason.length < 10) {
+        toast('Order ID and mandatory reason (min 10 chars) are required.', 'error');
+        return;
+      }
+      try {
+        await withButtonLoading(btn, 'Executing…', async () => {
+          await saFetch('/api/super-admin/qr-override', {
+            method: 'POST',
+            body: JSON.stringify({ orderId, action, reason }),
+          });
+          await loadViewData('qr-audit');
+          toast('Super Admin override recorded in immutable audit log.');
+          renderCurrentView();
+        });
+      } catch (err) {
+        toast((err as Error).message, 'error');
+      }
+      return;
+    }
+
+    if (target.id === 'saSavePricingBtn') {
+      const btn = target as HTMLButtonElement;
+      const numVal = (id: string) => Number((document.getElementById(id) as HTMLInputElement | null)?.value || 0);
+      const note = (document.getElementById('saFinNote') as HTMLInputElement | null)?.value || '';
+      try {
+        await withButtonLoading(btn, 'Publishing…', async () => {
+          await saFetch('/api/super-admin/pricing', {
+            method: 'POST',
+            body: JSON.stringify({
+              standardMealInr: numVal('saFinStdMeal'),
+              singleNightTrialInr: numVal('saFinTrial'),
+              monthlyMealRateInr: numVal('saFinMonthlyRate'),
+              eggAddonInr: numVal('saFinEgg'),
+              chickenAddonInr: numVal('saFinChicken'),
+              foodCogsInr: numVal('saFinCogs'),
+              packagingQrInr: numVal('saFinPack'),
+              utilitiesSpoilageInr: numVal('saFinUtil'),
+              partnerNetPayoutInr: numVal('saFinPayout'),
+              swiggyCommissionInr: numVal('saFinComm'),
+              deliveryCostPilotInr: numVal('saFinDeliv'),
+              walletMcpRefundReserveInr: numVal('saFinReserve'),
+              fixedMonthlyOpsInr: numVal('saFinFixedOps'),
+              note,
+            }),
+          });
+          await loadViewData('financials');
+          toast('New pricing version published and audited.');
+          renderCurrentView();
+        });
+      } catch (err) {
+        toast((err as Error).message, 'error');
       }
       return;
     }

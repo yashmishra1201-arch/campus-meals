@@ -7,3 +7,4 @@ export { restaurantRepository } from './repos/restaurant.js';
 export { adminRepository } from './repos/admin.js';
 export { superAdminRepository } from './repos/super-admin.js';
 export { mcpRepository } from './repos/mcp.js';
+export { pricingRepository } from './repos/pricing.js';

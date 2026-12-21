@@ -2,11 +2,33 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { getPublishedCampusDishes } from './campus-menu.js';
+import { updatePortalUserCampusZone } from './portal-auth.js';
+import {
+  computeQrValidityWindow,
+  decryptQrTokenForStudent,
+  encryptQrTokenForStudent,
+  generateQrCredential,
+  hashQrToken,
+  makeCorrelationId,
+  resolveEffectiveQrStatus,
+  type DeliveryEventRecord,
+  type QrPassRecord,
+} from './qr-service.js';
+import {
+  DEFAULT_PRICING_CONFIG,
+  getActiveJsonPricingConfig,
+  isValidAddonType,
+  LEGACY_PLAN_CATALOG,
+  type ActivePlanTier,
+  type AddonType,
+  type PlanTier,
+  type PricingConfig,
+} from './pricing-engine.js';
 
 const DATA_DIR = path.resolve(process.cwd(), '.data');
 const OPS_PATH = path.join(DATA_DIR, 'portal-ops.json');
 
-export type PlanTier = '3-day' | '6-day' | 'monthly';
+export type { ActivePlanTier, AddonType, PlanTier };
 export type OrderStatus =
   | 'confirmed'
   | 'preparing'
@@ -67,6 +89,9 @@ export interface CampusOrder {
   verifiedByRiderId?: string;
   riderId: string;
   amountInr: number;
+  addonType?: AddonType;
+  addonPriceInr?: number;
+  pricingVersion?: number;
   createdAt: string;
 }
 
@@ -78,6 +103,7 @@ export interface StudentSubscription {
   mealsTotal: number;
   mealsRemaining: number;
   priceInr: number;
+  pricingVersion?: number;
   startDate: string;
   endDate: string;
   startedAt: string;
@@ -140,14 +166,38 @@ export interface PortalOpsStore {
   orders: CampusOrder[];
   batches: DeliveryBatch[];
   failedHandovers: FailedHandoverLog[];
+  qrPasses: QrPassRecord[];
+  deliveryEvents: DeliveryEventRecord[];
   riderAvailability: Record<string, 'online' | 'offline'>;
   inquiries: ContactInquiry[];
 }
 
 export const PLAN_CATALOG: Record<PlanTier, { meals: number; days: number; priceInr: number; label: string }> = {
-  '3-day': { meals: 3, days: 3, priceInr: 369, label: '3-Day Trial Pass' },
-  '6-day': { meals: 6, days: 6, priceInr: 714, label: '6-Day Week Pass' },
-  monthly: { meals: 26, days: 30, priceInr: 2990, label: 'Monthly Campus Pass' },
+  'trial-1': {
+    meals: DEFAULT_PRICING_CONFIG.plans['trial-1'].meals,
+    days: DEFAULT_PRICING_CONFIG.plans['trial-1'].days,
+    priceInr: DEFAULT_PRICING_CONFIG.plans['trial-1'].priceInr,
+    label: DEFAULT_PRICING_CONFIG.plans['trial-1'].name,
+  },
+  '5-night': {
+    meals: DEFAULT_PRICING_CONFIG.plans['5-night'].meals,
+    days: DEFAULT_PRICING_CONFIG.plans['5-night'].days,
+    priceInr: DEFAULT_PRICING_CONFIG.plans['5-night'].priceInr,
+    label: DEFAULT_PRICING_CONFIG.plans['5-night'].name,
+  },
+  '15-day': {
+    meals: DEFAULT_PRICING_CONFIG.plans['15-day'].meals,
+    days: DEFAULT_PRICING_CONFIG.plans['15-day'].days,
+    priceInr: DEFAULT_PRICING_CONFIG.plans['15-day'].priceInr,
+    label: DEFAULT_PRICING_CONFIG.plans['15-day'].name,
+  },
+  monthly: {
+    meals: DEFAULT_PRICING_CONFIG.plans.monthly.meals,
+    days: DEFAULT_PRICING_CONFIG.plans.monthly.days,
+    priceInr: DEFAULT_PRICING_CONFIG.plans.monthly.priceInr,
+    label: DEFAULT_PRICING_CONFIG.plans.monthly.name,
+  },
+  ...LEGACY_PLAN_CATALOG,
 };
 
 function ensureDir(): void {
@@ -221,6 +271,8 @@ export function loadPortalOps(): PortalOpsStore {
           orders: parsed.orders,
           batches: Array.isArray(parsed.batches) ? parsed.batches : [],
           failedHandovers: Array.isArray(parsed.failedHandovers) ? parsed.failedHandovers : [],
+          qrPasses: Array.isArray(parsed.qrPasses) ? parsed.qrPasses : [],
+          deliveryEvents: Array.isArray(parsed.deliveryEvents) ? parsed.deliveryEvents : [],
           riderAvailability: parsed.riderAvailability || {},
           inquiries: Array.isArray(parsed.inquiries) ? parsed.inquiries : [],
         };
@@ -290,6 +342,7 @@ export function loadPortalOps(): PortalOpsStore {
         slotId: 'SLOT-2200',
         restaurantId: 'REST-01',
         restaurantName: 'Kitchen 01 · Central Partner',
+        imageUrl: '/assets/hero-meal.jpg',
       },
       {
         id: 'DISH-2',
@@ -300,6 +353,7 @@ export function loadPortalOps(): PortalOpsStore {
         slotId: 'SLOT-2200',
         restaurantId: 'REST-01',
         restaurantName: 'Kitchen 01 · Central Partner',
+        imageUrl: '/assets/meal-paneer.jpg',
       },
       {
         id: 'DISH-3',
@@ -310,6 +364,7 @@ export function loadPortalOps(): PortalOpsStore {
         slotId: 'SLOT-2300',
         restaurantId: 'REST-01',
         restaurantName: 'Kitchen 01 · Central Partner',
+        imageUrl: '/assets/meal-roll.jpg',
       },
       {
         id: 'DISH-4',
@@ -320,6 +375,7 @@ export function loadPortalOps(): PortalOpsStore {
         slotId: 'SLOT-2345',
         restaurantId: 'REST-01',
         restaurantName: 'Kitchen 01 · Central Partner',
+        imageUrl: '/assets/kitchen-batch.jpg',
       },
     ],
     orders: [
@@ -432,6 +488,8 @@ export function loadPortalOps(): PortalOpsStore {
     riderAvailability: { 'RID-201': 'online' },
     batches: [],
     failedHandovers: [],
+    qrPasses: [],
+    deliveryEvents: [],
     inquiries: [],
   };
   savePortalOps(initial);
@@ -450,6 +508,8 @@ export function createStudentMealOrder(params: {
   mealDate: string;
   pickupPointId: string;
   slotId?: string;
+  addonType?: AddonType;
+  pricingConfig?: PricingConfig;
   now?: Date;
 }): { ok: boolean; status: number; error?: string; order?: CampusOrder } {
   const ops = loadPortalOps();
@@ -494,6 +554,29 @@ export function createStudentMealOrder(params: {
   const pp = ops.pickupPoints.find((pt) => pt.id === params.pickupPointId && pt.active) || ops.pickupPoints[0];
   const slot = ops.mealSlots.find((s) => s.id === (params.slotId || 'SLOT-2200')) || ops.mealSlots[0];
   const orderId = `ORD-${Date.now().toString().slice(-6)}`;
+  const pricing = params.pricingConfig ?? getActiveJsonPricingConfig();
+  const addonType: AddonType = params.addonType && isValidAddonType(params.addonType) ? params.addonType : 'none';
+  const addonPriceInr = pricing.addons[addonType] ?? 0;
+  const subPlanInfo = pricing.plans[sub.plan as ActivePlanTier];
+  const baseMealPrice = subPlanInfo ? subPlanInfo.perMealInr : chosen.priceInr;
+  const totalAmountInr = baseMealPrice + addonPriceInr;
+
+  if (addonPriceInr > 0) {
+    const bal = ops.walletBalances[params.studentId] ?? 0;
+    if (bal < addonPriceInr) {
+      return {
+        ok: false,
+        status: 400,
+        error: `Insufficient wallet balance for ${addonType} upgrade (₹${bal} available, ₹${addonPriceInr} required).`,
+      };
+    }
+    ops.walletBalances[params.studentId] = bal - addonPriceInr;
+  }
+
+  const cred = generateQrCredential();
+  const passId = `QRP-${crypto.randomUUID()}`;
+  const { validFrom, validUntil } = computeQrValidityWindow(params.mealDate);
+  const tokenCiphertext = encryptQrTokenForStudent(cred.token, orderId, params.studentId);
 
   const order: CampusOrder = {
     orderId,
@@ -503,7 +586,7 @@ export function createStudentMealOrder(params: {
     restaurantId: chosen.restaurantId,
     dishId: chosen.id,
     dishName: chosen.name,
-    isVeg: chosen.isVeg,
+    isVeg: addonType === 'none' ? chosen.isVeg : false,
     mealDate: params.mealDate,
     slotId: slot.id,
     slotLabel: `${slot.label} (${slot.deliveryWindow.split(' - ')[0]})`,
@@ -511,11 +594,44 @@ export function createStudentMealOrder(params: {
     pickupPointName: pp.name,
     status: 'confirmed',
     paymentStatus: 'simulated_subscription_credit',
-    qrToken: generateQrToken(orderId, params.mealDate),
+    qrToken: `PASS:${passId}`,
     riderId: 'RID-201',
-    amountInr: chosen.priceInr,
+    amountInr: totalAmountInr,
+    addonType,
+    addonPriceInr,
+    pricingVersion: pricing.version,
     createdAt: new Date().toISOString(),
   };
+
+  const passRec: QrPassRecord = {
+    passId,
+    orderId,
+    studentId: params.studentId,
+    tokenHash: cred.tokenHash,
+    tokenCiphertext,
+    tokenPrefix: cred.tokenPrefix,
+    mealDate: params.mealDate,
+    slotId: slot.id,
+    batchId: null,
+    pickupPointId: pp.id,
+    status: 'active',
+    validFrom: validFrom.toISOString(),
+    validUntil: validUntil.toISOString(),
+    createdAt: new Date().toISOString(),
+  };
+  ops.qrPasses.push(passRec);
+  ops.deliveryEvents.unshift({
+    eventId: `EVT-${crypto.randomUUID()}`,
+    orderId,
+    passId,
+    studentId: params.studentId,
+    pickupPointId: pp.id,
+    mealDate: params.mealDate,
+    slotId: slot.id,
+    result: 'issued',
+    correlationId: makeCorrelationId(),
+    createdAt: new Date().toISOString(),
+  });
 
   sub.mealsRemaining -= 1;
   if (sub.mealsRemaining === 0) sub.status = 'expired';
@@ -525,14 +641,82 @@ export function createStudentMealOrder(params: {
     studentId: params.studentId,
     subscriptionId: sub.subscriptionId,
     type: 'meal_credit_deducted',
-    amountInr: chosen.priceInr,
+    amountInr: addonPriceInr > 0 ? addonPriceInr : totalAmountInr,
     creditsDelta: -1,
-    paymentStatus: 'simulated_credit',
-    note: `Scheduled ${chosen.name} for ${params.mealDate}`,
+    paymentStatus: addonPriceInr > 0 ? 'simulated_paid' : 'simulated_credit',
+    note: `Scheduled ${chosen.name}${addonType !== 'none' ? ` (+${addonType} upgrade ₹${addonPriceInr})` : ''} for ${params.mealDate}`,
     timestamp: new Date().toISOString(),
   });
   savePortalOps(ops);
-  return { ok: true, status: 201, order };
+  return { ok: true, status: 201, order: enrichJsonOrderWithQrPass(ops, order) };
+}
+
+export function resolveStudentSelectedPickupPoint(
+  campusZone: string | undefined,
+  pickupPoints: CampusPickupPoint[],
+  todayOrder: CampusOrder | null
+): CampusPickupPoint | null {
+  const active = pickupPoints.filter((pp) => pp.active);
+  if (active.length === 0) return null;
+  if (campusZone) {
+    const clean = campusZone.trim().toLowerCase();
+    const byPref = active.find((pp) => pp.id.toLowerCase() === clean || pp.name.trim().toLowerCase() === clean);
+    if (byPref) return byPref;
+  }
+  if (todayOrder) {
+    const byToday = active.find((pp) => pp.id === todayOrder.pickupPointId);
+    if (byToday) return byToday;
+  }
+  return active[0];
+}
+
+export function updateStudentPickupPoint(params: {
+  studentId: string;
+  pickupPointId: string;
+  now?: Date;
+}): {
+  ok: boolean;
+  status: number;
+  error?: string;
+  selectedPickupPoint?: CampusPickupPoint;
+  updatedOrdersCount?: number;
+  skippedLockedCount?: number;
+} {
+  const ops = loadPortalOps();
+  const pp = ops.pickupPoints.find((pt) => pt.id === params.pickupPointId && pt.active);
+  if (!pp) {
+    return { ok: false, status: 400, error: 'Selected pickup point is invalid or inactive.' };
+  }
+
+  updatePortalUserCampusZone(params.studentId, pp.name);
+
+  let updatedOrdersCount = 0;
+  let skippedLockedCount = 0;
+  for (const o of ops.orders) {
+    if (o.studentId !== params.studentId) continue;
+    if (['delivered', 'handed_over', 'cancelled', 'skipped'].includes(o.status)) continue;
+    if (o.lockedAtCutoff || isPastCutoffForDate(o.mealDate, '20:00', params.now)) {
+      skippedLockedCount += 1;
+      continue;
+    }
+    if (o.pickupPointId !== pp.id || o.pickupPointName !== pp.name) {
+      o.pickupPointId = pp.id;
+      o.pickupPointName = pp.name;
+      for (const p of ops.qrPasses) {
+        if (p.orderId === o.orderId && p.status === 'active') p.pickupPointId = pp.id;
+      }
+      updatedOrdersCount += 1;
+    }
+  }
+
+  savePortalOps(ops);
+  return {
+    ok: true,
+    status: 200,
+    selectedPickupPoint: pp,
+    updatedOrdersCount,
+    skippedLockedCount,
+  };
 }
 
 export function computeDemandSummary(mealDate: string) {
@@ -614,6 +798,9 @@ export function syncBatchesForDate(mealDate: string): DeliveryBatch[] {
         status: 'pending_assignment',
       });
     }
+    for (const p of ops.qrPasses) {
+      if (orderIds.includes(p.orderId)) p.batchId = batchId;
+    }
   }
   savePortalOps(ops);
   return ops.batches.filter((b) => b.mealDate === mealDate);
@@ -639,6 +826,9 @@ export function assignBatchToRider(batchId: string, riderId: string): {
   for (const oid of batch.orderIds) {
     const o = ops.orders.find((ord) => ord.orderId === oid);
     if (o) o.riderId = riderId;
+    for (const p of ops.qrPasses) {
+      if (p.orderId === oid) p.batchId = batchId;
+    }
   }
   savePortalOps(ops);
   return { ok: true, status: 200, batch };
@@ -687,65 +877,369 @@ function recordFailedHandover(ops: PortalOpsStore, riderId: string, pickupPointI
   savePortalOps(ops);
 }
 
+export function enrichJsonOrderWithQrPass(ops: PortalOpsStore, order: CampusOrder): CampusOrder & { qrPass: Record<string, unknown> | null } {
+  const orderPasses = ops.qrPasses
+    .filter((p) => p.orderId === order.orderId)
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  const pass = orderPasses.find((p) => p.status === 'active') || orderPasses[0];
+  if (!pass) {
+    // Auto-issue a secure 256-bit pass for legacy/seeded JSON orders on first access if still active
+    if (!['delivered', 'cancelled', 'skipped'].includes(order.status)) {
+      const cred = generateQrCredential();
+      const passId = `QRP-${crypto.randomUUID()}`;
+      const { validFrom, validUntil } = computeQrValidityWindow(order.mealDate);
+      const newPass: QrPassRecord = {
+        passId,
+        orderId: order.orderId,
+        studentId: order.studentId,
+        tokenHash: cred.tokenHash,
+        tokenCiphertext: encryptQrTokenForStudent(cred.token, order.orderId, order.studentId),
+        tokenPrefix: cred.tokenPrefix,
+        mealDate: order.mealDate,
+        slotId: order.slotId,
+        batchId: null,
+        pickupPointId: order.pickupPointId,
+        status: 'active',
+        validFrom: validFrom.toISOString(),
+        validUntil: validUntil.toISOString(),
+        createdAt: new Date().toISOString(),
+      };
+      ops.qrPasses.push(newPass);
+      order.qrToken = `PASS:${passId}`;
+      savePortalOps(ops);
+      return {
+        ...order,
+        qrToken: cred.token,
+        qrPass: {
+          passId: newPass.passId,
+          status: 'active',
+          tokenPrefix: newPass.tokenPrefix,
+          validFrom: newPass.validFrom,
+          validUntil: newPass.validUntil,
+          redeemedAt: null,
+          revokedAt: null,
+          revokedReason: null,
+          batchId: newPass.batchId || null,
+        },
+      };
+    }
+    return { ...order, qrPass: null };
+  }
+
+  const effectiveStatus = resolveEffectiveQrStatus(pass.status, pass.validUntil);
+  const decrypted = effectiveStatus === 'active'
+    ? decryptQrTokenForStudent(pass.tokenCiphertext, order.orderId, order.studentId)
+    : null;
+  return {
+    ...order,
+    qrToken: decrypted || pass.tokenPrefix,
+    qrPass: {
+      passId: pass.passId,
+      status: effectiveStatus,
+      tokenPrefix: pass.tokenPrefix,
+      validFrom: pass.validFrom,
+      validUntil: pass.validUntil,
+      redeemedAt: pass.redeemedAt || null,
+      revokedAt: pass.revokedAt || null,
+      revokedReason: pass.revokedReason || null,
+      batchId: pass.batchId || null,
+    },
+  };
+}
+
+export function revokeJsonQrPassesForOrder(
+  ops: PortalOpsStore,
+  orderId: string,
+  reason: string,
+  actorId: string,
+  actorRole: string,
+  correlationId = makeCorrelationId()
+): void {
+  const now = new Date().toISOString();
+  for (const p of ops.qrPasses) {
+    if (p.orderId === orderId && p.status === 'active') {
+      p.status = 'revoked';
+      p.revokedAt = now;
+      p.revokedReason = reason;
+      ops.deliveryEvents.unshift({
+        eventId: `EVT-${crypto.randomUUID()}`,
+        orderId,
+        passId: p.passId,
+        studentId: p.studentId,
+        actorId,
+        actorRole,
+        batchId: p.batchId || null,
+        pickupPointId: p.pickupPointId,
+        mealDate: p.mealDate,
+        slotId: p.slotId,
+        result: 'revoked',
+        failureReason: reason,
+        correlationId,
+        createdAt: now,
+      });
+    }
+  }
+}
+
+export function regenerateJsonQrPass(
+  studentId: string,
+  orderId: string,
+  correlationId = makeCorrelationId()
+): { ok: boolean; status: number; code?: string; error?: string; qrToken?: string; qrPass?: Record<string, unknown> } {
+  const ops = loadPortalOps();
+  const order = ops.orders.find((o) => o.orderId === orderId && o.studentId === studentId);
+  if (!order) return { ok: false, status: 404, code: 'ORDER_NOT_FOUND', error: 'Order not found.' };
+  if (order.status === 'delivered' || order.qrVerifiedAt) {
+    return { ok: false, status: 409, code: 'ALREADY_REDEEMED', error: 'Delivered or redeemed orders cannot regenerate QR credentials.' };
+  }
+  if (order.status === 'cancelled' || order.status === 'skipped') {
+    return { ok: false, status: 409, code: 'ORDER_NOT_ELIGIBLE', error: `Order is ${order.status} and cannot have an active QR pass.` };
+  }
+  if (ops.qrPasses.some((p) => p.orderId === orderId && p.status === 'redeemed')) {
+    return { ok: false, status: 409, code: 'ALREADY_REDEEMED', error: 'Redeemed QR credentials cannot be reactivated.' };
+  }
+
+  revokeJsonQrPassesForOrder(ops, orderId, 'regenerated', studentId, 'student', correlationId);
+
+  const cred = generateQrCredential();
+  const passId = `QRP-${crypto.randomUUID()}`;
+  const { validFrom, validUntil } = computeQrValidityWindow(order.mealDate);
+  const newPass: QrPassRecord = {
+    passId,
+    orderId,
+    studentId,
+    tokenHash: cred.tokenHash,
+    tokenCiphertext: encryptQrTokenForStudent(cred.token, orderId, studentId),
+    tokenPrefix: cred.tokenPrefix,
+    mealDate: order.mealDate,
+    slotId: order.slotId,
+    batchId: null,
+    pickupPointId: order.pickupPointId,
+    status: 'active',
+    validFrom: validFrom.toISOString(),
+    validUntil: validUntil.toISOString(),
+    createdAt: new Date().toISOString(),
+  };
+  ops.qrPasses.push(newPass);
+  order.qrToken = `PASS:${passId}`;
+  ops.deliveryEvents.unshift({
+    eventId: `EVT-${crypto.randomUUID()}`,
+    orderId,
+    passId,
+    studentId,
+    actorId: studentId,
+    actorRole: 'student',
+    pickupPointId: order.pickupPointId,
+    mealDate: order.mealDate,
+    slotId: order.slotId,
+    result: 'issued',
+    correlationId,
+    createdAt: new Date().toISOString(),
+  });
+  savePortalOps(ops);
+  return {
+    ok: true,
+    status: 200,
+    qrToken: cred.token,
+    qrPass: {
+      passId,
+      status: 'active',
+      tokenPrefix: cred.tokenPrefix,
+      validFrom: newPass.validFrom,
+      validUntil: newPass.validUntil,
+      redeemedAt: null,
+      revokedAt: null,
+      revokedReason: null,
+      batchId: null,
+    },
+  };
+}
+
+export function lookupJsonOrderForRider(riderId: string, orderId: string, correlationId = makeCorrelationId()) {
+  const ops = loadPortalOps();
+  const cleanId = orderId.trim();
+  const ord = ops.orders.find((o) => o.orderId === cleanId);
+  if (!ord) {
+    ops.deliveryEvents.unshift({
+      eventId: `EVT-${crypto.randomUUID()}`,
+      orderId: cleanId || null,
+      riderId,
+      actorId: riderId,
+      actorRole: 'rider',
+      result: 'rejected',
+      errorCode: 'ORDER_NOT_FOUND',
+      failureReason: 'Manual order lookup: order not found.',
+      correlationId,
+      createdAt: new Date().toISOString(),
+    });
+    savePortalOps(ops);
+    return { ok: false, status: 404, code: 'ORDER_NOT_FOUND', error: 'Order not found.' };
+  }
+  if (ord.riderId !== riderId) {
+    ops.deliveryEvents.unshift({
+      eventId: `EVT-${crypto.randomUUID()}`,
+      orderId: ord.orderId,
+      studentId: ord.studentId,
+      riderId,
+      actorId: riderId,
+      actorRole: 'rider',
+      pickupPointId: ord.pickupPointId,
+      mealDate: ord.mealDate,
+      slotId: ord.slotId,
+      result: 'rejected',
+      errorCode: 'UNAUTHORIZED_RIDER',
+      failureReason: 'Manual order lookup denied: order is not assigned to this rider.',
+      correlationId,
+      createdAt: new Date().toISOString(),
+    });
+    savePortalOps(ops);
+    return { ok: false, status: 403, code: 'UNAUTHORIZED_RIDER', error: 'Forbidden: order is not assigned to this rider.' };
+  }
+  return { ok: true, status: 200, order: ord };
+}
+
 export function verifyRiderQr(params: {
   qrToken: string;
   riderId: string;
   expectedPickupPointId?: string;
-}): { ok: boolean; status: number; error?: string; order?: CampusOrder } {
+  expectedBatchId?: string;
+  correlationId?: string;
+}): { ok: boolean; status: number; code?: string; error?: string; eventId?: string; correlationId?: string; order?: CampusOrder } {
   const token = params.qrToken.trim();
   const ops = loadPortalOps();
+  const today = todayDateStr();
+  const correlationId = params.correlationId || makeCorrelationId();
+
+  const reject = (
+    status: number,
+    code: string,
+    reason: string,
+    meta?: { orderId?: string; passId?: string; studentId?: string; batchId?: string | null; pickupPointId?: string; mealDate?: string; slotId?: string }
+  ) => {
+    const eventId = `EVT-${crypto.randomUUID()}`;
+    ops.deliveryEvents.unshift({
+      eventId,
+      orderId: meta?.orderId ?? null,
+      passId: meta?.passId ?? null,
+      studentId: meta?.studentId ?? null,
+      riderId: params.riderId,
+      actorId: params.riderId,
+      actorRole: 'rider',
+      batchId: meta?.batchId ?? params.expectedBatchId ?? null,
+      pickupPointId: meta?.pickupPointId ?? params.expectedPickupPointId ?? null,
+      mealDate: meta?.mealDate ?? today,
+      slotId: meta?.slotId ?? null,
+      result: 'rejected',
+      errorCode: code,
+      failureReason: reason,
+      correlationId,
+      createdAt: new Date().toISOString(),
+    });
+    ops.deliveryEvents = ops.deliveryEvents.slice(0, 500);
+    recordFailedHandover(ops, params.riderId, params.expectedPickupPointId ?? meta?.pickupPointId, reason, token);
+    return { ok: false, status, code, error: reason, eventId, correlationId };
+  };
 
   if (!token) {
-    const err = 'Invalid QR: QR code is empty.';
-    recordFailedHandover(ops, params.riderId, params.expectedPickupPointId, err, token);
-    return { ok: false, status: 400, error: err };
+    return reject(400, 'INVALID_QR', 'Invalid QR: QR code is empty.');
   }
 
-  if (redeemingTokens.has(token)) {
-    return { ok: false, status: 409, error: 'Concurrent redemption detected: QR is already being redeemed.' };
+  const tokenHash = hashQrToken(token);
+  if (redeemingTokens.has(tokenHash)) {
+    return reject(409, 'ALREADY_REDEEMED', 'Concurrent redemption detected: QR is already being redeemed.');
   }
 
-  redeemingTokens.add(token);
+  redeemingTokens.add(tokenHash);
   try {
-    const order = ops.orders.find((o) => o.qrToken === token);
-    if (!order) {
-      const err = 'Invalid QR: Unrecognized Campus Meals QR token.';
-      recordFailedHandover(ops, params.riderId, params.expectedPickupPointId, err, token);
-      return { ok: false, status: 400, error: err };
+    const pass = ops.qrPasses.find((p) => p.tokenHash === tokenHash);
+    if (!pass) {
+      return reject(400, 'INVALID_QR', 'Invalid QR: Unrecognized Campus Meals QR credential.');
     }
 
+    const order = ops.orders.find((o) => o.orderId === pass.orderId);
+    const batch = order
+      ? ops.batches.find((b) => b.mealDate === order.mealDate && b.restaurantId === order.restaurantId && b.pickupPointId === order.pickupPointId)
+      : undefined;
+    const effectiveBatchId = pass.batchId || batch?.batchId || null;
+
+    const meta = {
+      orderId: pass.orderId,
+      passId: pass.passId,
+      studentId: pass.studentId,
+      batchId: effectiveBatchId,
+      pickupPointId: order?.pickupPointId ?? pass.pickupPointId,
+      mealDate: order?.mealDate ?? pass.mealDate,
+      slotId: order?.slotId ?? pass.slotId,
+    };
+
+    const now = new Date();
+    if (pass.status === 'revoked') {
+      return reject(409, 'QR_REVOKED', `Revoked QR: Pass ${pass.passId} has been revoked.`, meta);
+    }
+    if (pass.status === 'redeemed' || pass.redeemedAt) {
+      return reject(409, 'ALREADY_REDEEMED', `Already redeemed: Order ${pass.orderId} was already verified.`, meta);
+    }
+    if (pass.status === 'expired' || now.getTime() > new Date(pass.validUntil).getTime()) {
+      pass.status = 'expired';
+      return reject(400, 'QR_EXPIRED', `Expired QR: Pass ${pass.passId} validity window has ended.`, meta);
+    }
+    if (!order || order.studentId !== pass.studentId) {
+      return reject(400, 'ORDER_MISMATCH', 'Order mismatch: QR credential does not match an active student order.', meta);
+    }
     if (order.status === 'delivered' || order.qrVerifiedAt) {
-      const err = `Already redeemed: Order ${order.orderId} was already verified at ${order.qrVerifiedAt || 'earlier'}.`;
-      recordFailedHandover(ops, params.riderId, params.expectedPickupPointId, err, token);
-      return { ok: false, status: 409, error: err };
+      return reject(409, 'ALREADY_REDEEMED', `Already redeemed: Order ${order.orderId} was already delivered.`, meta);
     }
-
     if (order.status === 'cancelled' || order.status === 'skipped') {
-      const err = `Order ${order.orderId} is ${order.status} and cannot be handed over.`;
-      recordFailedHandover(ops, params.riderId, params.expectedPickupPointId, err, token);
-      return { ok: false, status: 409, error: err };
+      return reject(409, 'ORDER_NOT_ELIGIBLE', `Order ${order.orderId} is ${order.status} and cannot be handed over.`, meta);
     }
-
-    const today = todayDateStr();
-    if (order.mealDate !== today) {
-      const err = `Wrong meal date: QR is scheduled for ${order.mealDate}, not today (${today}).`;
-      recordFailedHandover(ops, params.riderId, params.expectedPickupPointId, err, token);
-      return { ok: false, status: 400, error: err };
+    if (order.mealDate !== today || now.getTime() < new Date(pass.validFrom).getTime()) {
+      return reject(400, 'WRONG_DATE_SLOT', `Wrong meal date: QR is scheduled for ${order.mealDate}, not today (${today}).`, meta);
     }
-
+    if (params.expectedBatchId && effectiveBatchId !== params.expectedBatchId) {
+      return reject(400, 'WRONG_BATCH', `Wrong batch: Order belongs to ${effectiveBatchId || 'unassigned batch'}, not ${params.expectedBatchId}.`, meta);
+    }
+    const assignedRiderId = batch?.riderId || order.riderId;
+    if (assignedRiderId && assignedRiderId !== params.riderId) {
+      return reject(403, 'UNAUTHORIZED_RIDER', `Unauthorized rider: Order ${order.orderId} is assigned to ${assignedRiderId}.`, meta);
+    }
     if (params.expectedPickupPointId && order.pickupPointId !== params.expectedPickupPointId) {
-      const err = `Wrong pickup point: QR belongs to ${order.pickupPointName}, not the selected stop.`;
-      recordFailedHandover(ops, params.riderId, params.expectedPickupPointId, err, token);
-      return { ok: false, status: 400, error: err };
+      return reject(400, 'WRONG_PICKUP_POINT', `Wrong pickup point: QR belongs to ${order.pickupPointName}, not the selected stop.`, meta);
     }
+    if (!['confirmed', 'preparing', 'packed', 'ready_for_dispatch', 'handed_over'].includes(order.status)) {
+      return reject(409, 'ORDER_NOT_ELIGIBLE', `Order ${order.orderId} is in state ${order.status} and not eligible for handover.`, meta);
+    }
+
+    const nowIso = now.toISOString();
+    pass.status = 'redeemed';
+    pass.redeemedAt = nowIso;
+    pass.redeemedByRiderId = params.riderId;
+    pass.batchId = effectiveBatchId;
 
     order.status = 'delivered';
-    order.qrVerifiedAt = new Date().toISOString();
+    order.qrVerifiedAt = nowIso;
     order.verifiedByRiderId = params.riderId;
+
+    const eventId = `EVT-${crypto.randomUUID()}`;
+    ops.deliveryEvents.unshift({
+      eventId,
+      orderId: order.orderId,
+      passId: pass.passId,
+      studentId: order.studentId,
+      riderId: params.riderId,
+      actorId: params.riderId,
+      actorRole: 'rider',
+      batchId: effectiveBatchId,
+      pickupPointId: order.pickupPointId,
+      mealDate: order.mealDate,
+      slotId: order.slotId,
+      result: 'success',
+      correlationId,
+      createdAt: nowIso,
+    });
     savePortalOps(ops);
 
-    return { ok: true, status: 200, order };
+    return { ok: true, status: 200, code: 'DELIVERED', eventId, correlationId, order };
   } finally {
-    redeemingTokens.delete(token);
+    redeemingTokens.delete(tokenHash);
   }
 }

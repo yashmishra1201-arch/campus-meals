@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { buildRateLimitKey, isRateLimited, recordFailedAttempt, resetRateLimit } from './rate-limit.js';
 
 const DATA_DIR = path.resolve(process.cwd(), '.data');
 const SA_ACCOUNT_PATH = path.join(DATA_DIR, 'super-admin.json');
@@ -11,8 +12,6 @@ const SA_ENTERPRISE_PATH = path.join(DATA_DIR, 'super-admin-enterprise.json');
 
 export const SA_COOKIE_NAME = 'cmk_sa_session';
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
-const RATE_WINDOW_MS = 15 * 60 * 1000;
-const MAX_FAILED_ATTEMPTS = 5;
 
 export interface SuperAdminAccount {
   username: string;
@@ -66,8 +65,6 @@ interface EnterpriseStore {
   users: ManagedUserAccount[];
   settings: SystemSettings;
 }
-
-const failedAttemptsByIp = new Map<string, { count: number; resetAt: number }>();
 
 function ensureDir(): void {
   if (!fs.existsSync(DATA_DIR)) {
@@ -136,6 +133,71 @@ export function loadOrBootstrapSuperAdmin(): SuperAdminAccount | null {
 function saveSuperAdminAccount(acc: SuperAdminAccount): void {
   ensureDir();
   fs.writeFileSync(SA_ACCOUNT_PATH, JSON.stringify(acc, null, 2), 'utf8');
+}
+
+export function isSuperAdminIdentifier(identifier: string): boolean {
+  const clean = identifier.trim();
+  if (!clean) return false;
+  const account = loadOrBootstrapSuperAdmin();
+  return Boolean(account && clean === account.username);
+}
+
+/**
+ * Explicitly synchronizes `.data/super-admin.json` with configured env credentials.
+ * Intended for administrative CLI/sync use only — never called automatically on startup.
+ */
+export function syncSuperAdminFromEnv(): {
+  status: 'created' | 'updated' | 'unchanged' | 'unconfigured';
+  username?: string;
+} {
+  ensureDir();
+  const envUser = process.env.SUPER_ADMIN_USERNAME?.trim();
+  const envPass = process.env.SUPER_ADMIN_PASSWORD;
+  const envHash = process.env.SUPER_ADMIN_PASSWORD_HASH?.trim();
+  if (!envUser || (!envPass && !envHash)) {
+    return { status: 'unconfigured' };
+  }
+
+  let existing: SuperAdminAccount | null = null;
+  if (fs.existsSync(SA_ACCOUNT_PATH)) {
+    try {
+      const raw = JSON.parse(fs.readFileSync(SA_ACCOUNT_PATH, 'utf8')) as SuperAdminAccount;
+      if (raw.username && raw.passwordHash) existing = raw;
+    } catch {
+      existing = null;
+    }
+  }
+
+  if (existing) {
+    const sameUser = existing.username === envUser;
+    const samePass = envPass ? verifyPassword(envPass, existing.passwordHash) : existing.passwordHash === envHash;
+    if (sameUser && samePass) {
+      return { status: 'unchanged', username: envUser };
+    }
+  }
+
+  const now = new Date().toISOString();
+  const account: SuperAdminAccount = {
+    username: envUser,
+    passwordHash: envHash || hashPassword(envPass!),
+    createdAt: existing?.createdAt || now,
+    updatedAt: now,
+    lastLoginAt: existing?.lastLoginAt,
+  };
+  saveSuperAdminAccount(account);
+  saveSessions([]);
+  resetRateLimit(
+    buildRateLimitKey('super_admin', envUser, 'unknown'),
+    ...(existing ? [buildRateLimitKey('super_admin', existing.username, 'unknown')] : [])
+  );
+  appendSecurityAudit({
+    actor: envUser,
+    action: existing ? 'SUPER_ADMIN_CREDENTIAL_SYNC' : 'SUPER_ADMIN_CREDENTIAL_SEED',
+    outcome: 'success',
+    ip: 'cli',
+    detail: 'Explicitly synchronized Super Admin credentials from environment configuration.',
+  });
+  return { status: existing ? 'updated' : 'created', username: envUser };
 }
 
 function loadSessions(): SuperAdminSession[] {
@@ -236,10 +298,12 @@ export function attemptSuperAdminLogin(
 } {
   const ip = getClientIp(req);
   const now = Date.now();
-  const rate = failedAttemptsByIp.get(ip);
-  if (rate && rate.resetAt > now && rate.count >= MAX_FAILED_ATTEMPTS) {
+  const cleanUser = username.trim();
+  const rateKey = buildRateLimitKey('super_admin', cleanUser, ip);
+  const rateStatus = isRateLimited(rateKey, { now });
+  if (rateStatus.limited) {
     appendSecurityAudit({
-      actor: username || 'unknown',
+      actor: cleanUser || 'unknown',
       action: 'LOGIN_RATE_LIMITED',
       outcome: 'blocked',
       ip,
@@ -261,15 +325,13 @@ export function attemptSuperAdminLogin(
     };
   }
 
-  const userMatch = username.trim() === account.username;
+  const userMatch = cleanUser === account.username;
   const passMatch = userMatch && verifyPassword(password, account.passwordHash);
 
   if (!passMatch) {
-    const current = rate && rate.resetAt > now ? rate : { count: 0, resetAt: now + RATE_WINDOW_MS };
-    current.count += 1;
-    failedAttemptsByIp.set(ip, current);
+    recordFailedAttempt(rateKey, { now });
     appendSecurityAudit({
-      actor: username.trim() || 'unknown',
+      actor: cleanUser || 'unknown',
       action: 'LOGIN_FAILED',
       outcome: 'failure',
       ip,
@@ -278,7 +340,7 @@ export function attemptSuperAdminLogin(
     return { ok: false, status: 401, error: 'Invalid Super Admin credentials.' };
   }
 
-  failedAttemptsByIp.delete(ip);
+  resetRateLimit(rateKey, buildRateLimitKey('super_admin', account.username, ip));
   const rawToken = crypto.randomBytes(32).toString('hex');
   const sessions = loadSessions();
   sessions.push({

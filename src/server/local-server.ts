@@ -14,6 +14,7 @@ import {
   authRepository,
   campusMenuRepository,
   mcpRepository,
+  pricingRepository,
   publicRepository,
   restaurantRepository,
   riderRepository,
@@ -40,12 +41,14 @@ import {
   updateCampusMenuItem,
   upsertCampusMenuItem,
 } from './campus-menu.js';
+import { buildRateLimitKey, isRateLimited, recordFailedAttempt, resetRateLimit } from './rate-limit.js';
 import {
   appendSecurityAudit,
   attemptSuperAdminLogin,
   buildSessionCookie,
   getAuthenticatedSuperAdmin,
   getClientIp,
+  isSuperAdminIdentifier,
   loadEnterpriseStore,
   loadSecurityAudit,
   logoutSuperAdmin,
@@ -72,19 +75,41 @@ import {
   assignBatchToRider,
   computeDemandSummary,
   createStudentMealOrder,
+  enrichJsonOrderWithQrPass,
   getIstClock,
   isPastCutoffForDate,
   loadPortalOps,
+  lookupJsonOrderForRider,
   PLAN_CATALOG,
+  regenerateJsonQrPass,
+  resolveStudentSelectedPickupPoint,
+  revokeJsonQrPassesForOrder,
   runDemandLock,
   savePortalOps,
   syncBatchesForDate,
   todayDateStr,
   updateRiderBatchStatus,
+  updateStudentPickupPoint,
   verifyRiderQr,
   type OrderStatus,
   type PlanTier,
 } from './portal-data.js';
+import { makeCorrelationId, resolveEffectiveQrStatus } from './qr-service.js';
+import {
+  buildAdminFinancials,
+  buildRestaurantFinancials,
+  buildRiderFinancials,
+} from './financial-reports.js';
+import {
+  computePlanSavingsVsStandard,
+  getActiveJsonPricingConfig,
+  getPlanInfo,
+  isValidActivePlan,
+  loadJsonPricingHistory,
+  saveJsonPricingVersion,
+  validateAndBuildNextPricingConfig,
+  type AddonType,
+} from './pricing-engine.js';
 import { buildPortalCookie } from './portal-auth.js';
 import type {
   CampusPartnerApplication,
@@ -287,15 +312,31 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
           restaurantName: db.partners.find((pt) => pt.partnerId === rec.partnerId)?.restaurantName || 'Campus Partner',
         }))
       );
+      const jsonPricing = getActiveJsonPricingConfig();
       sendJson(res, 200, {
         menu: [...ops.menu, ...publishedPartnerDishes],
         pickupPoints: ops.pickupPoints.filter((pp) => pp.active),
         mealSlots: ops.mealSlots.filter((ms) => ms.active),
-        plans: [
-          { id: '3-day', name: '3-Day Trial Pass', meals: 3, priceInr: 369, perMealInr: 123 },
-          { id: '6-day', name: '6-Day Week Pass', meals: 6, priceInr: 714, perMealInr: 119 },
-          { id: 'monthly', name: 'Monthly Campus Pass', meals: 26, priceInr: 2990, perMealInr: 115 },
-        ],
+        plans: Object.values(jsonPricing.plans).map((pl) => {
+          const sav = computePlanSavingsVsStandard(pl, jsonPricing.standardMealInr);
+          return {
+            id: pl.id,
+            name: pl.name,
+            meals: pl.meals,
+            days: pl.days,
+            priceInr: pl.priceInr,
+            perMealInr: pl.perMealInr,
+            badge: pl.badge,
+            savingsInr: sav.savingsInr,
+          };
+        }),
+        pricing: {
+          version: jsonPricing.version,
+          standardMealInr: jsonPricing.standardMealInr,
+          singleNightTrialInr: jsonPricing.singleNightTrialInr,
+          monthlyMealRateInr: jsonPricing.monthlyMealRateInr,
+          addons: jsonPricing.addons,
+        },
       });
       return;
     }
@@ -346,8 +387,48 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
       const password = String(body.password || '');
       const expectedRole = body.expectedRole as PortalRole | undefined;
       if (isPostgresEnabled()) {
+        const ip = getClientIp(req);
+        if (expectedRole === 'admin') {
+          const sa = await authRepository.ensureSuperAdminSeeded();
+          if (sa && identifier.trim() === sa.username) {
+            const saRateKey = buildRateLimitKey('super_admin', sa.username, ip);
+            if (isRateLimited(saRateKey).limited) {
+              await recordAudit(req, sa.username, 'LOGIN_RATE_LIMITED', 'blocked', 'Exceeded 5 failed login attempts in 15 minutes.');
+              sendJson(res, 429, { error: 'Too many failed login attempts. Try again in 15 minutes.' });
+              return;
+            }
+            if (!verifyPasswordScrypt(password, sa.passwordHash)) {
+              recordFailedAttempt(saRateKey);
+              await recordAudit(req, identifier.trim(), 'LOGIN_FAILED', 'failure', 'Invalid Super Admin credentials.');
+              sendJson(res, 401, { error: 'Invalid credentials.' });
+              return;
+            }
+            resetRateLimit(saRateKey);
+            const token = await authRepository.createSession({
+              userId: sa.id,
+              role: 'super_admin',
+              ip,
+              ttlMs: 8 * 60 * 60 * 1000,
+            });
+            await recordAudit(req, sa.username, 'LOGIN_SUCCESS', 'success', 'Signed in via Ops Admin gateway.');
+            sendJson(
+              res,
+              200,
+              { authenticated: true, role: 'super_admin', redirectTo: '/super-admin' },
+              { 'Set-Cookie': buildSessionCookie(token, req, 8 * 60 * 60) }
+            );
+            return;
+          }
+        }
+        const portalRateKey = buildRateLimitKey('portal', identifier, ip);
+        if (isRateLimited(portalRateKey).limited) {
+          await recordAudit(req, identifier || 'unknown', 'PORTAL_LOGIN_RATE_LIMITED', 'blocked', 'Exceeded 5 failed login attempts in 15 minutes.');
+          sendJson(res, 429, { error: 'Too many failed login attempts. Try again in 15 minutes.' });
+          return;
+        }
         const u = await authRepository.findUserByIdentifier(identifier);
         if (!u || u.role === 'super_admin' || !verifyPasswordScrypt(password, u.passwordHash)) {
+          recordFailedAttempt(portalRateKey);
           await recordAudit(req, identifier || 'unknown', 'PORTAL_LOGIN_FAILED', 'failure', 'Invalid credentials.');
           sendJson(res, 401, { error: 'Invalid credentials.' });
           return;
@@ -361,15 +442,36 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
           sendJson(res, 403, { error: `Access denied: this account is registered as "${u.role}", not "${expectedRole}".` });
           return;
         }
+        resetRateLimit(
+          portalRateKey,
+          buildRateLimitKey('portal', u.username, ip),
+          buildRateLimitKey('portal', u.email, ip)
+        );
         const token = await authRepository.createSession({
           userId: u.id,
           role: u.role,
-          ip: getClientIp(req),
+          ip,
           ttlMs: 8 * 60 * 60 * 1000,
         });
         await recordAudit(req, u.email, 'PORTAL_LOGIN_SUCCESS', 'success', `Signed in to ${u.role} portal.`);
         const { passwordHash: _omit, ...safeUser } = u;
         sendJson(res, 200, { authenticated: true, user: safeUser }, { 'Set-Cookie': buildPortalCookie(token, req, 8 * 60 * 60) });
+        return;
+      }
+      if (expectedRole === 'admin' && isSuperAdminIdentifier(identifier)) {
+        const saResult = attemptSuperAdminLogin(identifier.trim(), password, req);
+        if (!saResult.ok) {
+          sendJson(res, saResult.status, {
+            error: saResult.status === 401 ? 'Invalid credentials.' : saResult.error,
+          });
+          return;
+        }
+        sendJson(
+          res,
+          200,
+          { authenticated: true, role: 'super_admin', redirectTo: '/super-admin' },
+          saResult.cookie ? { 'Set-Cookie': saResult.cookie } : undefined
+        );
         return;
       }
       const result = attemptPortalLogin(identifier, password, expectedRole, req);
@@ -573,7 +675,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
           return;
         }
         const ops = loadPortalOps();
-        const myOrders = ops.orders.filter((o) => o.studentId === user.id);
+        const myOrders = ops.orders.filter((o) => o.studentId === user.id).map((o) => enrichJsonOrderWithQrPass(ops, o));
         const todayOrder = myOrders.find((o) => o.mealDate === today) || null;
         const upcoming = myOrders.filter((o) => o.mealDate > today);
         const history = myOrders.filter((o) => o.status === 'delivered' || o.status === 'skipped' || o.status === 'cancelled');
@@ -589,14 +691,42 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
           imageUrl: d.imageUrl,
           isLiveCampusMenu: true,
         }));
+        const stPricing = getActiveJsonPricingConfig();
+        const activePps = ops.pickupPoints.filter((pp) => pp.active);
+        const selectedPickupPoint = resolveStudentSelectedPickupPoint(user.campusZone, activePps, todayOrder);
         sendJson(res, 200, {
-          profile: { id: user.id, name: user.name, email: user.email, campusZone: user.campusZone },
+          profile: {
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            campusZone: selectedPickupPoint?.name || user.campusZone,
+          },
+          selectedPickupPoint,
           istClock: getIstClock(),
           walletBalance: ops.walletBalances[user.id] ?? 0,
           subscription: ops.subscriptions[user.id] || null,
           subscriptionHistory: ops.subscriptionHistory.filter((h) => h.studentId === user.id),
           transactions: ops.transactions.filter((t) => t.studentId === user.id),
-          plans: PLAN_CATALOG,
+          plans: Object.values(stPricing.plans).map((pl) => {
+            const sav = computePlanSavingsVsStandard(pl, stPricing.standardMealInr);
+            return {
+              id: pl.id,
+              name: pl.name,
+              meals: pl.meals,
+              days: pl.days,
+              priceInr: pl.priceInr,
+              perMealInr: pl.perMealInr,
+              badge: pl.badge,
+              savingsInr: sav.savingsInr,
+            };
+          }),
+          pricingConfig: {
+            version: stPricing.version,
+            standardMealInr: stPricing.standardMealInr,
+            singleNightTrialInr: stPricing.singleNightTrialInr,
+            monthlyMealRateInr: stPricing.monthlyMealRateInr,
+            addons: stPricing.addons,
+          },
           todayOrder,
           upcomingOrders: upcoming,
           history,
@@ -608,8 +738,56 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
         return;
       }
 
+      if (method === 'PUT' && p === '/api/student/pickup-point') {
+        const body = await readJsonBody(req);
+        const pickupPointId = String(body.pickupPointId || '').trim();
+        if (!pickupPointId) {
+          sendJson(res, 400, { error: 'pickupPointId is required.' });
+          return;
+        }
+        if (isPostgresEnabled()) {
+          const pgRes = await studentRepository.updatePickupPointTx(user.id, pickupPointId);
+          if (!pgRes.ok) {
+            sendJson(res, pgRes.status, { error: pgRes.error });
+            return;
+          }
+          sendJson(res, 200, pgRes);
+          return;
+        }
+        const resUpd = updateStudentPickupPoint({ studentId: user.id, pickupPointId });
+        if (!resUpd.ok) {
+          sendJson(res, resUpd.status, { error: resUpd.error });
+          return;
+        }
+        sendJson(res, 200, resUpd);
+        return;
+      }
+
+      const regenMatch = p.match(/^\/api\/student\/orders\/([^/]+)\/regenerate-qr$/);
+      if (method === 'POST' && regenMatch) {
+        const orderId = decodeURIComponent(regenMatch[1]);
+        const correlationId = makeCorrelationId(req.headers['x-correlation-id']);
+        if (isPostgresEnabled()) {
+          const pgRegen = await studentRepository.regenerateQrPassTx(user.id, orderId, correlationId);
+          if (!pgRegen.ok) {
+            sendJson(res, pgRegen.status, { error: pgRegen.error, code: pgRegen.code, correlationId });
+            return;
+          }
+          sendJson(res, 200, { ok: true, qrToken: pgRegen.qrToken, qrPass: pgRegen.qrPass, correlationId });
+          return;
+        }
+        const jRegen = regenerateJsonQrPass(user.id, orderId, correlationId);
+        if (!jRegen.ok) {
+          sendJson(res, jRegen.status, { error: jRegen.error, code: jRegen.code, correlationId });
+          return;
+        }
+        sendJson(res, 200, { ok: true, qrToken: jRegen.qrToken, qrPass: jRegen.qrPass, correlationId });
+        return;
+      }
+
       if (method === 'POST' && p === '/api/student/orders') {
         const body = await readJsonBody(req);
+        const addonType = body.addonType ? (String(body.addonType) as AddonType) : undefined;
         if (isPostgresEnabled()) {
           const pgRes = await studentRepository.createOrderTx({
             studentId: user.id,
@@ -618,6 +796,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
             mealDate: String(body.mealDate || addDaysToDateStr(today, 1)),
             pickupPointId: String(body.pickupPointId || 'PP-GANGA'),
             slotId: body.slotId ? String(body.slotId) : undefined,
+            addonType,
           });
           if (!pgRes.ok) {
             sendJson(res, pgRes.status, { error: pgRes.error });
@@ -633,6 +812,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
           mealDate: String(body.mealDate || addDaysToDateStr(today, 1)),
           pickupPointId: String(body.pickupPointId || 'PP-GANGA'),
           slotId: body.slotId ? String(body.slotId) : undefined,
+          addonType,
         });
         if (!result.ok) {
           sendJson(res, result.status, { error: result.error });
@@ -675,8 +855,13 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
         const ops = loadPortalOps();
         const sub = ops.subscriptions[user.id];
         if (action === 'activate') {
-          const plan = (body.plan as PlanTier) || 'monthly';
-          const chosen = PLAN_CATALOG[plan];
+          const plan = String(body.plan || 'monthly');
+          if (!isValidActivePlan(plan)) {
+            sendJson(res, 400, { error: 'Invalid or retired subscription plan.' });
+            return;
+          }
+          const jsonPricing = getActiveJsonPricingConfig();
+          const chosen = getPlanInfo(plan, jsonPricing);
           if (!chosen) {
             sendJson(res, 400, { error: 'Invalid subscription plan.' });
             return;
@@ -772,6 +957,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
             return;
           }
           order.status = 'skipped';
+          revokeJsonQrPassesForOrder(ops, order.orderId, 'order_skipped', user.id, 'student');
           if (sub) {
             sub.mealsRemaining += 1;
             if (sub.status === 'expired' && sub.mealsRemaining > 0) sub.status = 'active';
@@ -806,6 +992,12 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
             note: `Restored skipped meal ${order.orderId} (${order.mealDate})`,
             timestamp: new Date().toISOString(),
           });
+          savePortalOps(ops);
+          regenerateJsonQrPass(user.id, order.orderId);
+          const reloadedOps = loadPortalOps();
+          const refreshedOrder = reloadedOps.orders.find((o) => o.orderId === order.orderId) || order;
+          sendJson(res, 200, { order: enrichJsonOrderWithQrPass(reloadedOps, refreshedOrder), subscription: reloadedOps.subscriptions[user.id] || sub });
+          return;
         } else if (action === 'change-pickup') {
           const pp = ops.pickupPoints.find((pt) => pt.id === String(body.pickupPointId || ''));
           if (pp) {
@@ -885,6 +1077,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
         const pending = assigned.filter((o) => ['ready_for_dispatch', 'packed', 'handed_over', 'preparing', 'confirmed'].includes(o.status));
         const completed = assigned.filter((o) => o.status === 'delivered');
         const myBatches = ops.batches.filter((b) => b.riderId === user.id && b.mealDate === today);
+        const rdPricing = getActiveJsonPricingConfig();
         sendJson(res, 200, {
           profile: { id: user.id, name: user.name, email: user.email, zone: user.campusZone },
           availability: ops.riderAvailability[user.id] || 'online',
@@ -894,7 +1087,34 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
           batches: myBatches,
           pendingDeliveries: pending,
           completedDeliveries: completed,
+          recentEvents: ops.deliveryEvents.filter((e) => e.riderId === user.id).slice(0, 25),
+          financials: buildRiderFinancials(ops.orders, ops.batches, user.id, rdPricing),
         });
+        return;
+      }
+
+      if (method === 'GET' && p === '/api/rider/orders/lookup') {
+        const orderId = url.searchParams.get('orderId') || '';
+        const correlationId = makeCorrelationId(req.headers['x-correlation-id']);
+        if (!orderId.trim()) {
+          sendJson(res, 400, { error: 'orderId query parameter is required.', code: 'INVALID_INPUT', correlationId });
+          return;
+        }
+        if (isPostgresEnabled()) {
+          const pgLookup = await riderRepository.lookupOrderForRider(user.id, orderId, correlationId);
+          if (!pgLookup.ok) {
+            sendJson(res, pgLookup.status, { error: pgLookup.error, code: pgLookup.code, correlationId });
+            return;
+          }
+          sendJson(res, 200, { ok: true, order: pgLookup.order, correlationId });
+          return;
+        }
+        const jLookup = lookupJsonOrderForRider(user.id, orderId, correlationId);
+        if (!jLookup.ok) {
+          sendJson(res, jLookup.status, { error: jLookup.error, code: jLookup.code, correlationId });
+          return;
+        }
+        sendJson(res, 200, { ok: true, order: jLookup.order, correlationId });
         return;
       }
 
@@ -940,31 +1160,59 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
         return;
       }
 
-      if (method === 'POST' && p === '/api/rider/verify-qr') {
+      if (method === 'POST' && (p === '/api/rider/verify-qr' || p === '/api/rider/scan-qr')) {
         const body = await readJsonBody(req);
+        const correlationId = makeCorrelationId(req.headers['x-correlation-id']);
         if (isPostgresEnabled()) {
           const pgQr = await riderRepository.redeemQrAtomicTx({
             qrToken: String(body.qrToken || ''),
             riderId: user.id,
             expectedPickupPointId: body.pickupPointId ? String(body.pickupPointId) : undefined,
+            expectedBatchId: body.batchId ? String(body.batchId) : undefined,
+            correlationId,
           });
           if (!pgQr.ok) {
-            sendJson(res, pgQr.status, { error: pgQr.error });
+            sendJson(res, pgQr.status, {
+              error: pgQr.error,
+              code: pgQr.code,
+              eventId: pgQr.eventId,
+              correlationId: pgQr.correlationId,
+            });
             return;
           }
-          sendJson(res, 200, { ok: true, order: pgQr.order });
+          sendJson(res, 200, {
+            ok: true,
+            code: pgQr.code,
+            eventId: pgQr.eventId,
+            correlationId: pgQr.correlationId,
+            order: pgQr.order,
+            pass: pgQr.pass,
+          });
           return;
         }
         const result = verifyRiderQr({
           qrToken: String(body.qrToken || ''),
           riderId: user.id,
           expectedPickupPointId: body.pickupPointId ? String(body.pickupPointId) : undefined,
+          expectedBatchId: body.batchId ? String(body.batchId) : undefined,
+          correlationId,
         });
         if (!result.ok) {
-          sendJson(res, result.status, { error: result.error });
+          sendJson(res, result.status, {
+            error: result.error,
+            code: result.code,
+            eventId: result.eventId,
+            correlationId: result.correlationId,
+          });
           return;
         }
-        sendJson(res, 200, { ok: true, order: result.order });
+        sendJson(res, 200, {
+          ok: true,
+          code: result.code,
+          eventId: result.eventId,
+          correlationId: result.correlationId,
+          order: result.order,
+        });
         return;
       }
     }
@@ -992,6 +1240,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
             pickupPackingCounts[o.pickupPointName] = (pickupPackingCounts[o.pickupPointName] || 0) + 1;
           }
         }
+        const ksPricing = getActiveJsonPricingConfig();
         sendJson(res, 200, {
           profile: { id: user.id, name: user.name, restaurantId: restId },
           mealSlots: ops.mealSlots,
@@ -1005,6 +1254,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
           },
           mealPrepCounts,
           pickupPackingCounts,
+          financials: buildRestaurantFinancials(ops.orders, restId, ksPricing, today),
         });
         return;
       }
@@ -1045,6 +1295,34 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
       const user = await requirePortalRole(req, res, ['admin']);
       if (!user) return;
 
+      if (method === 'GET' && p === '/api/admin/financials') {
+        const filters = {
+          startDate: url.searchParams.get('startDate') || undefined,
+          endDate: url.searchParams.get('endDate') || undefined,
+          campus: url.searchParams.get('campus') || undefined,
+          restaurantId: url.searchParams.get('restaurantId') || undefined,
+          vegFilter: (url.searchParams.get('vegFilter') as 'all' | 'veg' | 'nonveg' | null) || 'all',
+        };
+        const today = todayDateStr();
+        if (isPostgresEnabled()) {
+          const [ov, pricing] = await Promise.all([
+            adminRepository.getOverview({ id: user.id, name: user.name, email: user.email }),
+            pricingRepository.getActiveConfig(),
+          ]);
+          const orderInputs = ov.orders.map((o) => ({
+            ...o,
+            amountInr: Number(o.amountInr),
+            addonPriceInr: Number((o as { addonPriceInr?: string | number }).addonPriceInr || 0),
+          }));
+          sendJson(res, 200, buildAdminFinancials(orderInputs, ov.pickupPoints, pricing, today, filters));
+          return;
+        }
+        const ops = loadPortalOps();
+        const pricing = getActiveJsonPricingConfig();
+        sendJson(res, 200, buildAdminFinancials(ops.orders, ops.pickupPoints, pricing, today, filters));
+        return;
+      }
+
       if (method === 'GET' && p === '/api/admin/overview') {
         if (isPostgresEnabled()) {
           sendJson(res, 200, await adminRepository.getOverview({ id: user.id, name: user.name, email: user.email }));
@@ -1066,6 +1344,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
           batches,
           riders,
           failedHandovers: refreshedOps.failedHandovers,
+          deliveryEvents: refreshedOps.deliveryEvents.slice(0, 100),
           kitchenStats: {
             total: todayOrders.length,
             packed: todayOrders.filter((o) => ['packed', 'ready_for_dispatch', 'handed_over', 'delivered'].includes(o.status)).length,
@@ -1079,6 +1358,66 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
           mealSlots: refreshedOps.mealSlots,
           inquiries: refreshedOps.inquiries,
         });
+        return;
+      }
+
+      const adminExMatch = p.match(/^\/api\/admin\/orders\/([^/]+)\/exception$/);
+      if (method === 'POST' && adminExMatch) {
+        const orderId = decodeURIComponent(adminExMatch[1]);
+        const body = await readJsonBody(req);
+        const reason = String(body.reason || '');
+        const correlationId = makeCorrelationId(req.headers['x-correlation-id']);
+        if (isPostgresEnabled()) {
+          const pgEx = await adminRepository.recordExceptionTx({
+            orderId,
+            reason,
+            actor: user.email,
+            ip: getClientIp(req),
+            correlationId,
+          });
+          if (!pgEx.ok) {
+            sendJson(res, pgEx.status, { error: pgEx.error });
+            return;
+          }
+          sendJson(res, 200, pgEx);
+          return;
+        }
+        if (reason.trim().length < 5) {
+          sendJson(res, 400, { error: 'Exception reason must be at least 5 characters.' });
+          return;
+        }
+        const ops = loadPortalOps();
+        const ord = ops.orders.find((o) => o.orderId === orderId);
+        if (!ord) {
+          sendJson(res, 404, { error: 'Order not found.' });
+          return;
+        }
+        const eventId = `EVT-${crypto.randomUUID()}`;
+        ops.deliveryEvents.unshift({
+          eventId,
+          orderId: ord.orderId,
+          studentId: ord.studentId,
+          riderId: ord.riderId,
+          actorId: user.email,
+          actorRole: 'admin',
+          pickupPointId: ord.pickupPointId,
+          mealDate: ord.mealDate,
+          slotId: ord.slotId,
+          result: 'rejected',
+          errorCode: 'OPS_EXCEPTION_LOGGED',
+          failureReason: reason.trim(),
+          correlationId,
+          createdAt: new Date().toISOString(),
+        });
+        savePortalOps(ops);
+        appendSecurityAudit({
+          actor: user.email,
+          action: 'OPS_DELIVERY_EXCEPTION',
+          outcome: 'success',
+          ip: getClientIp(req),
+          detail: `Logged delivery exception for ${ord.orderId}: ${reason.trim()}`,
+        });
+        sendJson(res, 200, { ok: true, eventId, correlationId });
         return;
       }
 
@@ -1196,20 +1535,29 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
       const uname = String(body.username || '');
       const pass = String(body.password || '');
       if (isPostgresEnabled()) {
+        const ip = getClientIp(req);
         const sa = await authRepository.ensureSuperAdminSeeded();
         if (!sa) {
           sendJson(res, 503, { error: 'Super Admin credentials are not configured on the server (set SUPER_ADMIN_USERNAME and SUPER_ADMIN_PASSWORD).' });
           return;
         }
+        const saRateKey = buildRateLimitKey('super_admin', uname || sa.username, ip);
+        if (isRateLimited(saRateKey).limited) {
+          await recordAudit(req, uname || 'unknown', 'LOGIN_RATE_LIMITED', 'blocked', 'Exceeded 5 failed login attempts in 15 minutes.');
+          sendJson(res, 429, { error: 'Too many failed login attempts. Try again in 15 minutes.' });
+          return;
+        }
         if (uname.trim() !== sa.username || !verifyPasswordScrypt(pass, sa.passwordHash)) {
+          recordFailedAttempt(saRateKey);
           await recordAudit(req, uname || 'unknown', 'LOGIN_FAILED', 'failure', 'Invalid Super Admin credentials.');
           sendJson(res, 401, { error: 'Invalid Super Admin credentials.' });
           return;
         }
+        resetRateLimit(saRateKey, buildRateLimitKey('super_admin', sa.username, ip));
         const token = await authRepository.createSession({
           userId: sa.id,
           role: 'super_admin',
-          ip: getClientIp(req),
+          ip,
           ttlMs: 8 * 60 * 60 * 1000,
         });
         await recordAudit(req, sa.username, 'LOGIN_SUCCESS', 'success', 'Signed in.');
@@ -1283,6 +1631,215 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
           return;
         }
         sendJson(res, 200, { ok: true, mustRotatePassword: false });
+        return;
+      }
+
+      if (method === 'GET' && p === '/api/super-admin/financials') {
+        const today = todayDateStr();
+        if (isPostgresEnabled()) {
+          const [ov, pricing, versionHistory, auditRows] = await Promise.all([
+            adminRepository.getOverview({ id: 'SA', name: 'Super Admin', email: 'sa@campusmeals.local' }),
+            pricingRepository.getActiveConfig(),
+            pricingRepository.listVersions(),
+            superAdminRepository.listAuditLogs(),
+          ]);
+          const orderInputs = ov.orders.map((o: typeof ov.orders[number]) => ({
+            ...o,
+            amountInr: Number(o.amountInr),
+            addonPriceInr: Number((o as { addonPriceInr?: string | number }).addonPriceInr || 0),
+          }));
+          const base = buildAdminFinancials(orderInputs, ov.pickupPoints, pricing, today, {});
+          sendJson(res, 200, {
+            ...base,
+            pricingConfig: pricing,
+            versionHistory,
+            financialAuditLogs: auditRows
+              .filter((a: typeof auditRows[number]) => /PRICING|FINANCIAL|SUBSCRIPTION|WALLET/i.test(a.action))
+              .slice(0, 30),
+          });
+          return;
+        }
+        const ops = loadPortalOps();
+        const pricing = getActiveJsonPricingConfig();
+        const versionHistory = loadJsonPricingHistory();
+        const auditRows = loadSecurityAudit();
+        const base = buildAdminFinancials(ops.orders, ops.pickupPoints, pricing, today, {});
+        sendJson(res, 200, {
+          ...base,
+          pricingConfig: pricing,
+          versionHistory,
+          financialAuditLogs: auditRows
+            .filter((a) => /PRICING|FINANCIAL|SUBSCRIPTION|WALLET/i.test(a.action))
+            .slice(0, 30),
+        });
+        return;
+      }
+
+      if (method === 'POST' && p === '/api/super-admin/pricing') {
+        const body = await readJsonBody(req);
+        const current = isPostgresEnabled()
+          ? await pricingRepository.getActiveConfig()
+          : getActiveJsonPricingConfig();
+        const nextRes = validateAndBuildNextPricingConfig(current, body as Record<string, unknown>, auth.account.username);
+        if (!nextRes.ok) {
+          sendJson(res, 400, { error: nextRes.error });
+          return;
+        }
+        if (isPostgresEnabled()) {
+          const history = await pricingRepository.saveNewVersion(nextRes.config);
+          await recordAudit(
+            req,
+            auth.account.username,
+            'PRICING_CONFIG_UPDATED',
+            'success',
+            `Published pricing v${nextRes.config.version}: ${nextRes.config.note}`
+          );
+          sendJson(res, 200, { ok: true, pricingConfig: nextRes.config, versionHistory: history });
+          return;
+        }
+        const history = saveJsonPricingVersion(nextRes.config);
+        appendSecurityAudit({
+          actor: auth.account.username,
+          action: 'PRICING_CONFIG_UPDATED',
+          outcome: 'success',
+          ip: getClientIp(req),
+          detail: `Published pricing v${nextRes.config.version}: ${nextRes.config.note}`,
+        });
+        sendJson(res, 200, { ok: true, pricingConfig: nextRes.config, versionHistory: history });
+        return;
+      }
+
+      if (method === 'GET' && p === '/api/super-admin/qr-audit') {
+        if (isPostgresEnabled()) {
+          sendJson(res, 200, await superAdminRepository.getQrAuditOverview());
+          return;
+        }
+        const ops = loadPortalOps();
+        const safePasses = ops.qrPasses.map((p) => ({
+          passId: p.passId,
+          orderId: p.orderId,
+          studentId: p.studentId,
+          tokenPrefix: p.tokenPrefix,
+          mealDate: p.mealDate,
+          slotId: p.slotId,
+          batchId: p.batchId || null,
+          pickupPointId: p.pickupPointId,
+          status: resolveEffectiveQrStatus(p.status, p.validUntil),
+          validFrom: p.validFrom,
+          validUntil: p.validUntil,
+          createdAt: p.createdAt,
+          revokedAt: p.revokedAt || null,
+          revokedReason: p.revokedReason || null,
+          redeemedAt: p.redeemedAt || null,
+          redeemedByRiderId: p.redeemedByRiderId || null,
+        }));
+        const events = ops.deliveryEvents;
+        sendJson(res, 200, {
+          summary: {
+            totalPasses: safePasses.length,
+            activePasses: safePasses.filter((p) => p.status === 'active').length,
+            redeemedPasses: safePasses.filter((p) => p.status === 'redeemed').length,
+            revokedPasses: safePasses.filter((p) => p.status === 'revoked').length,
+            expiredPasses: safePasses.filter((p) => p.status === 'expired').length,
+            rejectedAttempts: events.filter((e) => e.result === 'rejected').length,
+            duplicateAttempts: events.filter((e) => e.errorCode === 'ALREADY_REDEEMED').length,
+            invalidAttempts: events.filter((e) => e.errorCode === 'INVALID_QR').length,
+            overrideEvents: events.filter((e) => e.result === 'override').length,
+          },
+          passes: safePasses,
+          events,
+          orders: ops.orders.map((o) => ({
+            orderId: o.orderId,
+            studentId: o.studentId,
+            studentName: o.studentName,
+            dishName: o.dishName,
+            mealDate: o.mealDate,
+            slotId: o.slotId,
+            pickupPointId: o.pickupPointId,
+            pickupPointName: o.pickupPointName,
+            status: o.status,
+            riderId: o.riderId,
+            verifiedByRiderId: o.verifiedByRiderId || null,
+            qrVerifiedAt: o.qrVerifiedAt || null,
+          })),
+        });
+        return;
+      }
+
+      if (method === 'POST' && p === '/api/super-admin/qr-override') {
+        const body = await readJsonBody(req);
+        const orderId = String(body.orderId || '').trim();
+        const action = body.action === 'revoke_pass' ? 'revoke_pass' : body.action === 'mark_delivered' ? 'mark_delivered' : null;
+        const reason = String(body.reason || '').trim();
+        const correlationId = makeCorrelationId(req.headers['x-correlation-id']);
+        if (!orderId || !action) {
+          sendJson(res, 400, { error: 'orderId and valid action (mark_delivered | revoke_pass) are required.' });
+          return;
+        }
+        if (reason.length < 10) {
+          sendJson(res, 400, { error: 'Super Admin override requires a mandatory reason of at least 10 characters.' });
+          return;
+        }
+        if (isPostgresEnabled()) {
+          const pgOv = await superAdminRepository.manualHandoverOverrideTx({
+            orderId,
+            action,
+            reason,
+            actor: auth.account.username,
+            ip,
+            correlationId,
+          });
+          if (!pgOv.ok) {
+            sendJson(res, pgOv.status, { error: pgOv.error });
+            return;
+          }
+          sendJson(res, 200, pgOv);
+          return;
+        }
+        const ops = loadPortalOps();
+        const ord = ops.orders.find((o) => o.orderId === orderId);
+        if (!ord) {
+          sendJson(res, 404, { error: 'Order not found.' });
+          return;
+        }
+        if (action === 'mark_delivered') {
+          if (ord.status === 'delivered') {
+            sendJson(res, 409, { error: 'Order is already marked delivered.' });
+            return;
+          }
+          ord.status = 'delivered';
+          ord.qrVerifiedAt = new Date().toISOString();
+          ord.verifiedByRiderId = `SA:${auth.account.username}`;
+          revokeJsonQrPassesForOrder(ops, ord.orderId, `super_admin_mark_delivered:${reason}`, auth.account.username, 'super_admin', correlationId);
+        } else {
+          revokeJsonQrPassesForOrder(ops, ord.orderId, `super_admin_override:${reason}`, auth.account.username, 'super_admin', correlationId);
+        }
+        const eventId = `EVT-${crypto.randomUUID()}`;
+        ops.deliveryEvents.unshift({
+          eventId,
+          orderId: ord.orderId,
+          studentId: ord.studentId,
+          riderId: ord.riderId,
+          actorId: auth.account.username,
+          actorRole: 'super_admin',
+          pickupPointId: ord.pickupPointId,
+          mealDate: ord.mealDate,
+          slotId: ord.slotId,
+          result: 'override',
+          errorCode: action.toUpperCase(),
+          failureReason: reason,
+          correlationId,
+          createdAt: new Date().toISOString(),
+        });
+        savePortalOps(ops);
+        appendSecurityAudit({
+          actor: auth.account.username,
+          action: `SA_QR_OVERRIDE_${action.toUpperCase()}`,
+          outcome: 'success',
+          ip,
+          detail: `Super Admin override (${action}) on ${ord.orderId}: ${reason}`,
+        });
+        sendJson(res, 200, { ok: true, eventId, correlationId, orderId: ord.orderId, action });
         return;
       }
 

@@ -1,6 +1,8 @@
 import { escHtml, vegBadge } from './ui/a11y.js';
+import { Calendar, CheckCircle2, ChevronDown, Clock, Copy, iconHtml, MapPin, QrCode, RefreshCw, Store, Utensils, Wallet } from './ui/icons.js';
+import { renderQrCodeSvg } from './ui/qr-svg.js';
 import { initPortalShell } from './ui/portal-shell.js';
-import { animatePanelEnter, bindSpringButtons } from './visual/motion-system.js';
+import { animatePanelEnter, animateSidebarEntrance, bindSpringButtons } from './visual/motion-system.js';
 import {
   renderEmptyState,
   renderErrorState,
@@ -20,25 +22,52 @@ interface StudentOrder {
   pickupPointId: string;
   pickupPointName: string;
   status: string;
+  lockedAtCutoff?: boolean;
   qrToken: string;
   qrVerifiedAt?: string;
+  qrPass?: {
+    passId: string;
+    status: 'active' | 'redeemed' | 'expired' | 'revoked';
+    tokenPrefix: string;
+    validFrom: string;
+    validUntil: string;
+    redeemedAt?: string | null;
+    revokedAt?: string | null;
+    revokedReason?: string | null;
+    batchId?: string | null;
+  } | null;
 }
 
+type PlanId = 'trial-1' | '5-night' | '15-day' | 'monthly';
+type AddonId = 'none' | 'egg' | 'chicken';
+
 interface StudentPlan {
-  id: '3-day' | '6-day' | 'monthly';
+  id: PlanId;
   name: string;
   meals: number;
+  days: number;
   priceInr: number;
   perMealInr: number;
+  badge?: string;
+  savingsInr?: number;
+}
+
+interface StudentPricingConfig {
+  version: number;
+  standardMealInr: number;
+  singleNightTrialInr: number;
+  monthlyMealRateInr: number;
+  addons: Record<AddonId, number>;
 }
 
 interface StudentDashboardData {
   profile: { id: string; name: string; email: string; campusZone?: string };
+  selectedPickupPoint?: { id: string; name: string; zone: string } | null;
   istClock?: { dateStr: string; timeStr: string };
   walletBalance: number;
   subscription: {
     subscriptionId?: string;
-    plan: '3-day' | '6-day' | 'monthly';
+    plan: PlanId;
     status: 'active' | 'paused' | 'expired' | 'cancelled';
     mealsTotal?: number;
     mealsRemaining: number;
@@ -58,6 +87,7 @@ interface StudentDashboardData {
     timestamp: string;
   }>;
   plans?: StudentPlan[];
+  pricingConfig?: StudentPricingConfig;
   todayOrder: StudentOrder | null;
   upcomingOrders: StudentOrder[];
   history: StudentOrder[];
@@ -77,16 +107,121 @@ interface StudentDashboardData {
 }
 
 const DEFAULT_PLANS: StudentPlan[] = [
-  { id: '3-day', name: '3-Day Trial Pass', meals: 3, priceInr: 369, perMealInr: 123 },
-  { id: '6-day', name: '6-Day Week Pass', meals: 6, priceInr: 714, perMealInr: 119 },
-  { id: 'monthly', name: 'Monthly Campus Pass', meals: 26, priceInr: 2990, perMealInr: 115 },
+  { id: 'trial-1', name: 'Single-Night Trial', meals: 1, days: 1, priceInr: 159, perMealInr: 159, badge: 'Trial', savingsInr: 0 },
+  { id: '5-night', name: '5-Night Weekday Pass', meals: 5, days: 7, priceInr: 745, perMealInr: 149, savingsInr: 0 },
+  { id: '15-day', name: '15-Day Campus Pass', meals: 15, days: 15, priceInr: 2235, perMealInr: 149, badge: 'Popular', savingsInr: 0 },
+  { id: 'monthly', name: 'Monthly Campus Pass', meals: 26, days: 30, priceInr: 3614, perMealInr: 139, badge: 'Best Value', savingsInr: 260 },
 ];
+
+const DEFAULT_PRICING: StudentPricingConfig = {
+  version: 1,
+  standardMealInr: 149,
+  singleNightTrialInr: 159,
+  monthlyMealRateInr: 139,
+  addons: { none: 0, egg: 20, chicken: 40 },
+};
 
 let activeTab: StTab = 'dashboard';
 let data: StudentDashboardData | null = null;
 let orderDate = '';
 let orderPickupId = '';
 let orderSlotId = '';
+let orderAddon: AddonId = 'none';
+let showAllOrderHistory = false;
+let showAllSubHistory = false;
+let pickupReqSeq = 0;
+
+function updateSidebarIdentity(): void {
+  if (!data) return;
+  const initials = data.profile.name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || '')
+    .join('') || 'ST';
+  const avatarEl = document.getElementById('stSideAvatar');
+  const nameEl = document.getElementById('stSideName');
+  const zoneEl = document.getElementById('stSideZone');
+  const pickupEl = document.getElementById('stSidePickupName');
+  const activePickupName =
+    data.selectedPickupPoint?.name ||
+    data.pickupPoints.find((pp) => pp.id === orderPickupId)?.name ||
+    data.profile.campusZone ||
+    'Select gate';
+  if (avatarEl) avatarEl.textContent = initials;
+  if (nameEl) nameEl.textContent = data.profile.name;
+  if (zoneEl) zoneEl.textContent = activePickupName;
+  if (pickupEl) pickupEl.textContent = activePickupName;
+}
+
+async function syncGlobalPickupPoint(nextPickupId: string): Promise<void> {
+  if (!data) return;
+  const chosenPp = data.pickupPoints.find((pp) => pp.id === nextPickupId);
+  if (!chosenPp) {
+    toast('Selected pickup point is unavailable.', 'error');
+    return;
+  }
+
+  const prevDataSnapshot = structuredClone(data);
+  const prevOrderPickupId = orderPickupId;
+  const reqSeq = ++pickupReqSeq;
+
+  // Optimistically synchronize all unlocked student views
+  orderPickupId = chosenPp.id;
+  data.selectedPickupPoint = { ...chosenPp };
+  data.profile.campusZone = chosenPp.name;
+
+  const isEligibleToSync = (o: StudentOrder): boolean => {
+    if (['delivered', 'handed_over', 'cancelled', 'skipped'].includes(o.status)) return false;
+    if (o.lockedAtCutoff) return false;
+    const todayIst = data?.istClock?.dateStr;
+    if (todayIst && o.mealDate < todayIst) return false;
+    return true;
+  };
+
+  if (data.todayOrder && isEligibleToSync(data.todayOrder)) {
+    data.todayOrder.pickupPointId = chosenPp.id;
+    data.todayOrder.pickupPointName = chosenPp.name;
+  }
+  data.upcomingOrders = data.upcomingOrders.map((o) =>
+    isEligibleToSync(o) ? { ...o, pickupPointId: chosenPp.id, pickupPointName: chosenPp.name } : o
+  );
+  render();
+
+  try {
+    const res = await fetchJson<{
+      ok: boolean;
+      selectedPickupPoint: { id: string; name: string; zone: string };
+      updatedOrdersCount?: number;
+      skippedLockedCount?: number;
+    }>('/api/student/pickup-point', {
+      method: 'PUT',
+      body: JSON.stringify({ pickupPointId: chosenPp.id }),
+    });
+    if (reqSeq !== pickupReqSeq) return; // Ignore stale response
+    await loadDashboard();
+    const lockNote = res.skippedLockedCount ? ` (${res.skippedLockedCount} locked order(s) unchanged)` : '';
+    toast(`Pickup gate updated to ${chosenPp.name}${lockNote}.`);
+  } catch (err) {
+    if (reqSeq !== pickupReqSeq) return;
+    // Revert optimistic changes on failure
+    data = prevDataSnapshot;
+    orderPickupId = prevOrderPickupId;
+    render();
+    toast((err as Error).message || 'Failed to update pickup point.', 'error');
+  }
+}
+
+function orderStatusPillClass(status: string): string {
+  if (status === 'delivered' || status === 'handed_over') return 'cm-pill-green';
+  if (status === 'skipped') return 'cm-pill-muted';
+  if (status === 'cancelled') return 'cm-pill-red';
+  return 'cm-pill-orange';
+}
+
+function formatMealHistoryStatus(status: string): string {
+  return status.replace(/_/g, ' ');
+}
 
 function toast(msg: string, type: 'success' | 'error' | 'info' = 'success'): void {
   showToast(document.getElementById('stToast'), msg, type);
@@ -122,7 +257,9 @@ async function loadDashboard(): Promise<void> {
     if (!orderDate) {
       orderDate = data.istClock?.dateStr || new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
     }
-    if (!orderPickupId && data.pickupPoints.length) {
+    if (data.selectedPickupPoint?.id) {
+      orderPickupId = data.selectedPickupPoint.id;
+    } else if (!orderPickupId && data.pickupPoints.length) {
       orderPickupId = data.todayOrder?.pickupPointId || data.pickupPoints[0].id;
     }
     if (!orderSlotId && data.mealSlots.length) {
@@ -130,6 +267,7 @@ async function loadDashboard(): Promise<void> {
     }
     const badge = document.getElementById('stUserBadge');
     if (badge) badge.textContent = `${data.profile.name} · Student`;
+    animateSidebarEntrance(document.getElementById('portalSidebar'));
     render();
   } catch (err) {
     const msg = (err as Error).message || 'Failed to load Student Portal.';
@@ -146,6 +284,7 @@ function render(): void {
   if (!canvas || !data) return;
 
   shell.setActiveTab(activeTab);
+  updateSidebarIdentity();
   if (activeTab !== lastAnimatedTab) {
     lastAnimatedTab = activeTab;
     queueMicrotask(() => {
@@ -168,66 +307,54 @@ function render(): void {
 
   const d = data;
   const nextMeal = d.todayOrder || d.upcomingOrders[0] || null;
-  const plans = d.plans && d.plans.length ? d.plans : DEFAULT_PLANS;
+  const activePickupName =
+    d.selectedPickupPoint?.name ||
+    d.pickupPoints.find((pp) => pp.id === orderPickupId)?.name ||
+    d.profile.campusZone ||
+    'Not Scheduled';
+  const plans = Array.isArray(d.plans) && d.plans.length ? d.plans : DEFAULT_PLANS;
+  const pricing = d.pricingConfig || DEFAULT_PRICING;
+  const todayDishMedia = d.todayOrder
+    ? d.menu.find((m) => m.name.toLowerCase() === d.todayOrder?.dishName.toLowerCase())?.imageUrl
+    : undefined;
 
   if (activeTab === 'dashboard') {
     const recentTx = (d.transactions || []).slice(0, 4);
     canvas.innerHTML = `
-      <section class="cm-student-hero" aria-label="Student welcome">
+      <header class="cm-st-header" aria-label="Student welcome">
         <div>
-          <span class="cm-eyebrow">Campus Dining · ${escHtml(d.istClock?.timeStr || 'IST')} Asia/Kolkata</span>
-          <h2 style="margin:2px 0 4px;font-size:22px">Welcome back, ${escHtml(d.profile.name)}</h2>
-          <p style="margin:0;color:var(--cm-muted);font-size:13.5px">
-            8:00 PM IST daily cutoff applies to all meal skips and dish changes.
-          </p>
+          <span class="cm-st-context-pill">${iconHtml(Clock, { size: 13 })}<span>${escHtml(d.istClock?.timeStr || 'IST')} · 8:00 PM Daily Cutoff</span></span>
+          <h2>Welcome back, ${escHtml(d.profile.name)}</h2>
+          <p>${escHtml(d.profile.campusZone || 'Campus Dining')} · Manage tonight's meal, credits, and hostel-gate pickup pass.</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button type="button" class="cm-btn cm-btn-primary cm-btn-sm" data-st-goto="menu">Browse Campus Menu</button>
-          <button type="button" class="cm-btn cm-btn-outline cm-btn-sm" data-st-goto="qr">Open QR Pass</button>
+          <button type="button" class="cm-btn cm-btn-outline cm-btn-sm cm-btn-spring" data-st-goto="qr">${iconHtml(QrCode, { size: 15 })}<span>Open QR Pass</span></button>
+          <button type="button" class="cm-btn cm-btn-primary cm-btn-sm cm-btn-spring" data-st-goto="menu">${iconHtml(Utensils, { size: 15 })}<span>Browse Menu</span></button>
         </div>
-      </section>
+      </header>
 
-      <div class="cm-grid-3">
-        <div class="cm-card">
-          <span class="cm-eyebrow">Campus Wallet (Simulated)</span>
-          <h3 style="font-size:26px;margin:6px 0">₹${d.walletBalance}</h3>
-          <p>Closed-loop demo meal credits</p>
-          <div class="cm-wallet-inline">
-            <button type="button" class="cm-btn cm-btn-outline cm-btn-sm" data-st-topup="500">+ Top Up ₹500</button>
-            <input id="stTopupCustomInput" class="cm-input" type="number" min="1" max="10000" placeholder="₹ Amount" aria-label="Custom top-up amount in INR" style="width:104px;padding:6px 10px" />
-            <button type="button" id="stTopupCustomBtn" class="cm-btn cm-btn-ghost cm-btn-sm">Add</button>
+      <section class="cm-st-today-hero" aria-label="Today's scheduled meal">
+        <div style="flex:1;min-width:240px">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <span class="cm-eyebrow" style="margin:0">Today's Meal ${d.todayOrder ? `· ${escHtml(d.todayOrder.mealDate)}` : ''}</span>
+            ${
+              d.todayOrder
+                ? `<span class="cm-pill ${orderStatusPillClass(d.todayOrder.status)}">${escHtml(formatMealHistoryStatus(d.todayOrder.status))}</span>`
+                : '<span class="cm-pill cm-pill-muted">Not Scheduled</span>'
+            }
           </div>
+          <h3 class="cm-st-today-dish">${esc(d.todayOrder?.dishName || 'No meal scheduled for today')}</h3>
+          ${
+            d.todayOrder
+              ? `<div class="cm-st-today-meta">
+                  <span>${iconHtml(Clock, { size: 14 })} ${escHtml(d.todayOrder.slotLabel)}</span>
+                  <span>${iconHtml(MapPin, { size: 14 })} ${escHtml(d.todayOrder.pickupPointName)}</span>
+                </div>`
+              : `<p style="margin:4px 0 0;color:var(--cm-muted);font-size:13.5px">Browse Meal Discovery to schedule a dish for tonight or upcoming days.</p>`
+          }
         </div>
-        <div class="cm-card">
-          <span class="cm-eyebrow">Active Subscription</span>
-          <h3 style="margin:6px 0">${d.subscription ? `${escHtml(d.subscription.plan.toUpperCase())} (${escHtml(d.subscription.status)})` : 'No Active Plan'}</h3>
-          <p>${
-            d.subscription
-              ? `<strong>${d.subscription.mealsRemaining}</strong>${d.subscription.mealsTotal ? `/${d.subscription.mealsTotal}` : ''} credits · ${escHtml(d.subscription.startDate || '')} → ${escHtml(d.subscription.endDate || '')}`
-              : 'Activate a 3-day, 6-day, or monthly plan to schedule meals.'
-          }</p>
-          <button type="button" class="cm-btn cm-btn-ghost cm-btn-sm" style="margin-top:12px" data-st-goto="subscriptions">Manage Plan</button>
-        </div>
-        <div class="cm-card">
-          <span class="cm-eyebrow">Next Scheduled Pickup</span>
-          <h3 style="margin:6px 0">${escHtml(nextMeal?.pickupPointName || d.profile.campusZone || 'Not Scheduled')}</h3>
-          <p>${escHtml(nextMeal ? `${nextMeal.mealDate} · ${nextMeal.slotLabel}` : d.mealSlots[0]?.label || 'Select a meal from Discovery')}</p>
-        </div>
-      </div>
-
-      <section class="cm-card" aria-label="Today's scheduled meal">
-        <div class="cm-visual-row">
-          <div>
-            <span class="cm-eyebrow">Today's Meal ${d.todayOrder ? `(${escHtml(d.todayOrder.mealDate)})` : ''}</span>
-            <h3 style="margin:4px 0">${esc(d.todayOrder?.dishName || 'No meal scheduled for today')}</h3>
-            <p style="margin:0;color:var(--cm-muted)">
-              ${
-                d.todayOrder
-                  ? `Status: <strong>${escHtml(d.todayOrder.status)}</strong> · Pickup: ${escHtml(d.todayOrder.pickupPointName)} · ${escHtml(d.todayOrder.slotLabel)}`
-                  : 'Go to Meal Discovery to schedule an upcoming meal.'
-              }
-            </p>
-          </div>
+        <div class="cm-st-today-aside">
+          ${todayDishMedia ? `<img class="cm-st-today-thumb" src="${escHtml(todayDishMedia)}" alt="${escHtml(d.todayOrder?.dishName || 'Today meal')}" loading="lazy" />` : ''}
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             ${
               d.todayOrder && d.todayOrder.status !== 'skipped' && d.todayOrder.status !== 'delivered' && d.todayOrder.status !== 'cancelled'
@@ -239,17 +366,62 @@ function render(): void {
                 ? `<button type="button" class="cm-btn cm-btn-outline cm-btn-sm" data-st-unskip="${escHtml(d.todayOrder.orderId)}">Undo Skip</button>`
                 : ''
             }
-            <button type="button" class="cm-btn cm-btn-primary cm-btn-sm" data-st-goto="qr">View QR Pass</button>
+            <button type="button" class="cm-btn cm-btn-primary cm-btn-sm cm-btn-spring" data-st-goto="qr">${iconHtml(QrCode, { size: 15 })}<span>View QR Pass</span></button>
           </div>
         </div>
       </section>
 
+      <div class="cm-st-overview-grid">
+        <div class="cm-card cm-st-kpi-card cm-st-wallet-card">
+          <div class="cm-kpi-head">
+            <span class="cm-eyebrow">Campus Wallet</span>
+            <span class="cm-kpi-icon">${iconHtml(Wallet, { size: 16 })}</span>
+          </div>
+          <h3 class="cm-st-wallet-amount">₹${d.walletBalance}</h3>
+          <p style="font-size:12.5px">Simulated closed-loop credits</p>
+          <div class="cm-wallet-inline">
+            <button type="button" class="cm-btn cm-btn-outline cm-btn-sm" data-st-topup="500">+ ₹500</button>
+            <input id="stTopupCustomInput" class="cm-input" type="number" min="1" max="10000" placeholder="₹ Amount" aria-label="Custom top-up amount in INR" style="width:96px;padding:6px 10px" />
+            <button type="button" id="stTopupCustomBtn" class="cm-btn cm-btn-ghost cm-btn-sm">Add</button>
+          </div>
+        </div>
+        <div class="cm-card cm-st-kpi-card">
+          <div class="cm-kpi-head">
+            <span class="cm-eyebrow">Active Subscription</span>
+            <span class="cm-kpi-icon green">${iconHtml(Calendar, { size: 16 })}</span>
+          </div>
+          <h3 style="margin:6px 0 4px;font-size:18px">${d.subscription ? `${escHtml(d.subscription.plan.toUpperCase())} (${escHtml(d.subscription.status)})` : 'No Active Plan'}</h3>
+          <p style="font-size:13px">${
+            d.subscription
+              ? `<strong>${d.subscription.mealsRemaining}</strong>${d.subscription.mealsTotal ? `/${d.subscription.mealsTotal}` : ''} credits · ${escHtml(d.subscription.startDate || '')} → ${escHtml(d.subscription.endDate || '')}`
+              : 'Activate a 3-day, 6-day, 15-day, or monthly pass.'
+          }</p>
+          ${
+            d.subscription && d.subscription.mealsTotal
+              ? `<div class="cm-progress" aria-hidden="true"><span style="width:${Math.min(100, Math.round((d.subscription.mealsRemaining / d.subscription.mealsTotal) * 100))}%"></span></div>`
+              : ''
+          }
+          <button type="button" class="cm-btn cm-btn-ghost cm-btn-sm" style="margin-top:auto;align-self:flex-start;padding-left:0" data-st-goto="subscriptions">Manage Plan →</button>
+        </div>
+        <div class="cm-card cm-st-kpi-card">
+          <div class="cm-kpi-head">
+            <span class="cm-eyebrow">Next Scheduled Pickup</span>
+            <span class="cm-kpi-icon amber">${iconHtml(MapPin, { size: 16 })}</span>
+          </div>
+          <h3 style="margin:6px 0 4px;font-size:18px">${escHtml(nextMeal?.pickupPointName || activePickupName)}</h3>
+          <p style="font-size:13px">${escHtml(nextMeal ? `${nextMeal.mealDate} · ${nextMeal.slotLabel}` : d.mealSlots[0]?.label || 'Select a meal from Discovery')}</p>
+        </div>
+      </div>
+
       <section class="cm-card" aria-label="Upcoming scheduled meals">
-        <h3 style="margin:0 0 12px">Upcoming Scheduled Meals (${d.upcomingOrders.length})</h3>
+        <div class="cm-visual-row" style="margin-bottom:12px">
+          <h3 style="margin:0">Upcoming Scheduled Meals (${d.upcomingOrders.length})</h3>
+          <button type="button" class="cm-btn cm-btn-ghost cm-btn-sm" data-st-goto="menu">+ Schedule Meal</button>
+        </div>
         ${
           d.upcomingOrders.length === 0
             ? renderEmptyState('No upcoming meals scheduled', 'Pick a published dish from Meal Discovery to schedule your next meal.')
-            : `<div class="cm-table-wrap">
+            : `<div class="cm-table-wrap cm-st-desktop-table">
                 <table class="cm-table">
                   <thead><tr><th>Date</th><th>Dish</th><th>Slot</th><th>Pickup Point</th><th>Status</th><th>Action</th></tr></thead>
                   <tbody>
@@ -260,7 +432,7 @@ function render(): void {
                           <td><strong>${escHtml(o.dishName)}</strong></td>
                           <td>${escHtml(o.slotLabel)}</td>
                           <td>${escHtml(o.pickupPointName)}</td>
-                          <td><span class="cm-pill ${o.status === 'skipped' ? 'cm-pill-muted' : 'cm-pill-green'}">${escHtml(o.status)}</span></td>
+                          <td><span class="cm-pill ${orderStatusPillClass(o.status)}">${escHtml(formatMealHistoryStatus(o.status))}</span></td>
                           <td>${
                             o.status === 'skipped'
                               ? `<button type="button" class="cm-btn cm-btn-outline cm-btn-sm" data-st-unskip="${escHtml(o.orderId)}">Undo Skip</button>`
@@ -271,6 +443,24 @@ function render(): void {
                       .join('')}
                   </tbody>
                 </table>
+              </div>
+              <div class="cm-st-mobile-list">
+                ${d.upcomingOrders
+                  .map(
+                    (o) => `<div class="cm-st-mobile-row">
+                      <div class="cm-visual-row">
+                        <strong>${escHtml(o.dishName)}</strong>
+                        <span class="cm-pill ${orderStatusPillClass(o.status)}">${escHtml(formatMealHistoryStatus(o.status))}</span>
+                      </div>
+                      <small style="color:var(--cm-muted)">${escHtml(o.mealDate)} · ${escHtml(o.slotLabel)} · ${escHtml(o.pickupPointName)}</small>
+                      <div>${
+                        o.status === 'skipped'
+                          ? `<button type="button" class="cm-btn cm-btn-outline cm-btn-sm" data-st-unskip="${escHtml(o.orderId)}">Undo Skip</button>`
+                          : `<button type="button" class="cm-btn cm-btn-danger cm-btn-sm" data-st-skip="${escHtml(o.orderId)}">Skip</button>`
+                      }</div>
+                    </div>`
+                  )
+                  .join('')}
               </div>`
         }
       </section>
@@ -336,6 +526,14 @@ function render(): void {
                 .join('')}
             </select>
           </label>
+          <label class="cm-field" for="stOrderAddon" style="margin:0">
+            <span>Protein Upgrade</span>
+            <select id="stOrderAddon" class="cm-select">
+              <option value="none" ${orderAddon === 'none' ? 'selected' : ''}>Standard Base (+₹${pricing.addons.none})</option>
+              <option value="egg" ${orderAddon === 'egg' ? 'selected' : ''}>Egg Upgrade (+₹${pricing.addons.egg})</option>
+              <option value="chicken" ${orderAddon === 'chicken' ? 'selected' : ''}>Chicken Upgrade (+₹${pricing.addons.chicken})</option>
+            </select>
+          </label>
         </div>
 
         ${
@@ -355,66 +553,94 @@ function render(): void {
           d.menu.length === 0
             ? renderEmptyState('No published dishes available', 'Campus Operations has not published dishes for this slot yet.')
             : `<div class="cm-grid-2">
-                ${d.menu
-                  .map(
-                    (m) => `<article class="cm-card">
-                      <div style="display:flex;gap:12px;align-items:flex-start">
-                        ${
-                          m.imageUrl
-                            ? `<img src="${escHtml(m.imageUrl)}" alt="${escHtml(m.name)}" style="width:76px;height:76px;border-radius:10px;object-fit:cover;flex:0 0 auto" loading="lazy" onerror="this.style.display='none'" />`
-                            : ''
-                        }
-                        <div style="flex:1;min-width:0">
-                          <div class="cm-visual-row">
-                            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                              ${vegBadge(m.isVeg, false)}
-                              <strong>${escHtml(m.name)}</strong>
+                ${(() => {
+                  const seen = new Set<string>();
+                  return d.menu
+                    .filter((m) => {
+                      const key = `${(m.restaurantName || '').trim().toLowerCase()}::${m.name.trim().toLowerCase()}`;
+                      if (seen.has(key)) return false;
+                      seen.add(key);
+                      return true;
+                    })
+                    .map(
+                      (m) => `<article class="cm-card">
+                        <div class="cm-st-dish-card">
+                          ${
+                            m.imageUrl
+                              ? `<img class="cm-st-dish-thumb" src="${escHtml(m.imageUrl)}" alt="${escHtml(m.name)}" loading="lazy" onerror="this.hidden=true;if(this.nextElementSibling)this.nextElementSibling.hidden=false;" /><div class="cm-st-dish-placeholder" aria-hidden="true" hidden>${iconHtml(Utensils, { size: 24 })}</div>`
+                              : `<div class="cm-st-dish-placeholder" aria-hidden="true">${iconHtml(Utensils, { size: 24 })}</div>`
+                          }
+                          <div style="flex:1;min-width:0">
+                            <div class="cm-visual-row" style="gap:8px">
+                              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                                ${vegBadge(m.isVeg, false)}
+                                <strong style="font-size:16px">${escHtml(m.name)}</strong>
+                              </div>
+                              <span class="cm-pill cm-pill-orange">₹${m.priceInr}</span>
                             </div>
-                            <strong>₹${m.priceInr}</strong>
-                          </div>
-                          <p style="margin:6px 0;font-size:13.5px;color:var(--cm-muted)">${escHtml(m.description || 'Freshly prepared campus meal.')}</p>
-                          <div class="cm-visual-row" style="gap:8px;flex-wrap:wrap">
-                            <small style="color:var(--cm-muted)">${escHtml(m.restaurantName)}</small>
+                            <p style="margin:6px 0 8px;font-size:13.5px;color:var(--cm-muted)">${escHtml(m.description || 'Freshly prepared campus meal.')}</p>
+                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+                              <small style="color:var(--cm-muted);display:inline-flex;align-items:center;gap:5px">${iconHtml(Store, { size: 13 })}<span>${escHtml(m.restaurantName)}</span></small>
+                              <span class="cm-pill cm-pill-green">Available</span>
+                            </div>
                             <div style="display:flex;gap:6px;flex-wrap:wrap">
                               ${
                                 d.todayOrder && d.todayOrder.status !== 'delivered' && d.todayOrder.status !== 'cancelled'
-                                  ? `<button type="button" class="cm-btn cm-btn-outline cm-btn-sm" data-st-select-dish="${escHtml(m.id)}">Swap Tonight</button>`
+                                  ? `<button type="button" class="cm-btn cm-btn-outline cm-btn-sm cm-btn-spring" data-st-select-dish="${escHtml(m.id)}">Swap Tonight</button>`
                                   : ''
                               }
-                              <button type="button" class="cm-btn cm-btn-primary cm-btn-sm" data-st-order-dish="${escHtml(m.id)}">Schedule Meal</button>
+                              <button type="button" class="cm-btn cm-btn-primary cm-btn-sm cm-btn-spring" data-st-order-dish="${escHtml(m.id)}">Schedule Meal</button>
                             </div>
                           </div>
                         </div>
-                      </div>
-                    </article>`
-                  )
-                  .join('')}
+                      </article>`
+                    )
+                    .join('');
+                })()}
               </div>`
         }
       </section>`;
   } else if (activeTab === 'subscriptions') {
     canvas.innerHTML = `
       <section class="cm-card" aria-label="Subscription plans">
-        <h3 style="margin:0 0 6px">Manage Subscription</h3>
-        <p style="margin:0 0 14px;color:var(--cm-muted)">
-          Current Plan: <strong>${d.subscription ? `${escHtml(d.subscription.plan)} (${escHtml(d.subscription.status)})` : 'None'}</strong>
-          ${d.subscription?.subscriptionId ? ` · ID: <code>${escHtml(d.subscription.subscriptionId)}</code> · ${escHtml(d.subscription.startDate || '')} to ${escHtml(d.subscription.endDate || '')}` : ''}
-        </p>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px">
-          ${d.subscription?.status === 'active' ? `<button type="button" class="cm-btn cm-btn-outline cm-btn-sm" data-st-sub="pause">Pause Subscription</button>` : ''}
-          ${d.subscription?.status === 'paused' ? `<button type="button" class="cm-btn cm-btn-primary cm-btn-sm" data-st-sub="resume">Resume Subscription</button>` : ''}
-          ${d.subscription && d.subscription.status !== 'cancelled' ? `<button type="button" class="cm-btn cm-btn-danger cm-btn-sm" data-st-sub="cancel">Cancel Subscription</button>` : ''}
+        <div class="cm-visual-row" style="margin-bottom:10px;flex-wrap:wrap;gap:10px">
+          <div>
+            <span class="cm-eyebrow">Campus Meal Plans</span>
+            <h3 style="margin:2px 0 4px">Manage Subscription</h3>
+            <p style="margin:0;color:var(--cm-muted)">
+              Current Plan: <strong>${d.subscription ? `${escHtml(d.subscription.plan.toUpperCase())} (${escHtml(d.subscription.status)})` : 'None'}</strong>
+              ${d.subscription?.subscriptionId ? ` · ID: <code>${escHtml(d.subscription.subscriptionId)}</code> · ${escHtml(d.subscription.startDate || '')} to ${escHtml(d.subscription.endDate || '')}` : ''}
+            </p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            ${d.subscription?.status === 'active' ? `<button type="button" class="cm-btn cm-btn-outline cm-btn-sm" data-st-sub="pause">Pause Subscription</button>` : ''}
+            ${d.subscription?.status === 'paused' ? `<button type="button" class="cm-btn cm-btn-primary cm-btn-sm" data-st-sub="resume">Resume Subscription</button>` : ''}
+            ${d.subscription && d.subscription.status !== 'cancelled' ? `<button type="button" class="cm-btn cm-btn-danger cm-btn-sm" data-st-sub="cancel">Cancel Subscription</button>` : ''}
+          </div>
         </div>
-        <div class="cm-grid-3">
+        <div class="cm-st-plans-grid" style="margin-top:16px">
           ${plans
-            .map(
-              (p) => `<article class="cm-card">
-                <span class="cm-pill cm-pill-orange">${p.meals} Meals</span>
-                <h4 style="margin:10px 0 4px">${escHtml(p.name)}</h4>
-                <p style="font-size:20px;font-weight:800;margin:4px 0;color:var(--cm-ink)">₹${p.priceInr} <small style="font-size:12.5px;font-weight:500;color:var(--cm-muted)">(₹${p.perMealInr}/meal)</small></p>
-                <button type="button" class="cm-btn cm-btn-primary cm-btn-sm" style="margin-top:10px" data-st-plan="${escHtml(p.id)}">Activate ${escHtml(p.id)}</button>
-              </article>`
-            )
+            .map((p) => {
+              const isNew = p.id === '15-day';
+              const isBest = p.id === 'monthly';
+              const days = p.days ?? 15;
+              const savings = p.savingsInr ?? (pricing.standardMealInr * p.meals - p.priceInr);
+              return `<article class="cm-card cm-st-plan-card ${isNew ? 'cm-st-plan-new' : ''} ${isBest ? 'cm-st-plan-featured' : ''}">
+                <div class="cm-visual-row">
+                  <span class="cm-pill cm-pill-orange">${days} ${days === 1 ? 'Day' : 'Days'}</span>
+                  ${p.badge ? `<span class="cm-pill ${isBest ? 'cm-pill-green' : 'cm-pill-amber'}">${escHtml(p.badge)}</span>` : ''}
+                </div>
+                <h4 style="margin:12px 0 4px;font-size:17px">${escHtml(p.name)}</h4>
+                <p style="font-size:26px;font-weight:800;margin:2px 0;color:var(--cm-ink);font-variant-numeric:tabular-nums">₹${p.priceInr}</p>
+                <ul class="cm-st-plan-specs">
+                  <li><span>Meal Credits</span><strong>${p.meals} ${p.meals === 1 ? 'meal' : 'meals'}</strong></li>
+                  <li><span>Per Meal</span><strong>₹${p.perMealInr}/meal</strong></li>
+                  <li><span>Validity</span><strong>${days} ${days === 1 ? 'day' : 'days'}</strong></li>
+                  ${savings > 0 ? `<li><span>Savings vs ₹${pricing.standardMealInr}</span><strong style="color:var(--cm-green)">Save ₹${savings}</strong></li>` : ''}
+                </ul>
+                <button type="button" class="cm-btn cm-btn-primary cm-btn-sm cm-btn-spring" style="margin-top:auto" data-st-plan="${escHtml(p.id)}">Activate ${escHtml(p.id)}</button>
+              </article>`;
+            })
             .join('')}
         </div>
       </section>
@@ -446,29 +672,113 @@ function render(): void {
         }
       </section>`;
   } else if (activeTab === 'qr') {
-    const o = d.todayOrder;
-    const eligible = Boolean(o && o.status !== 'skipped' && o.status !== 'cancelled');
+    const eligibleOrders = [d.todayOrder, ...d.upcomingOrders].filter(
+      (x): x is StudentOrder => Boolean(x && x.status !== 'skipped' && x.status !== 'cancelled')
+    );
+    const selectedId = (window as unknown as { __cmSelectedQrOrderId?: string }).__cmSelectedQrOrderId;
+    const o = eligibleOrders.find((x) => x.orderId === selectedId) || eligibleOrders[0] || null;
+    const passStatus = o
+      ? o.status === 'delivered'
+        ? 'redeemed'
+        : o.qrPass?.status || 'active'
+      : 'revoked';
+    const passPillClass =
+      passStatus === 'redeemed'
+        ? 'cm-pill-green'
+        : passStatus === 'active'
+          ? 'cm-pill-orange'
+          : 'cm-pill-muted';
+    const passLabel =
+      passStatus === 'redeemed'
+        ? 'Redeemed & Handed Over'
+        : passStatus === 'active'
+          ? 'Active · Ready for Rider Scan'
+          : passStatus === 'expired'
+            ? 'Expired Pass'
+            : 'Revoked Pass';
+
     canvas.innerHTML = `
       <section class="cm-card" aria-label="Student meal QR pass">
-        <h3 style="margin:0 0 12px">Student Meal QR Pass</h3>
+        <div class="cm-visual-row" style="margin-bottom:16px;flex-wrap:wrap;gap:10px">
+          <div>
+            <span class="cm-eyebrow">One-Time Digital Gate Pass</span>
+            <h3 style="margin:2px 0 0">Student Meal QR Pass</h3>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            ${o ? `<span class="cm-pill ${passPillClass}">${passLabel}</span>` : ''}
+            <button type="button" id="stRefreshQrBtn" class="cm-btn cm-btn-outline cm-btn-sm">${iconHtml(RefreshCw, { size: 14 })}<span>Refresh</span></button>
+          </div>
+        </div>
         ${
-          !o || !eligible
-            ? renderEmptyState('No eligible QR pass for today', 'Today’s meal is skipped, cancelled, or not yet scheduled.', '<button type="button" class="cm-btn cm-btn-primary cm-btn-sm" data-st-goto="menu">Browse Meal Discovery</button>')
-            : `<div class="cm-qr-box">
-                <span class="cm-pill ${o.status === 'delivered' ? 'cm-pill-green' : 'cm-pill-orange'}">
-                  ${o.status === 'delivered' ? 'Verified & Handed Over' : 'Ready for Rider Scan'}
-                </span>
-                <h2 style="margin:10px 0 4px">${escHtml(o.dishName)}</h2>
-                <div class="cm-qr-code">${escHtml(o.qrToken)}</div>
-                <p style="margin:6px 0"><strong>Date:</strong> ${escHtml(o.mealDate)} · <strong>Slot:</strong> ${escHtml(o.slotLabel)} · <strong>Pickup:</strong> ${escHtml(o.pickupPointName)}</p>
-                ${o.qrVerifiedAt ? `<p style="color:var(--cm-green);font-weight:600">Verified at ${new Date(o.qrVerifiedAt).toLocaleString()}</p>` : ''}
+          eligibleOrders.length > 1
+            ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">
+                ${eligibleOrders
+                  .map(
+                    (ord) =>
+                      `<button type="button" class="cm-btn ${o?.orderId === ord.orderId ? 'cm-btn-primary' : 'cm-btn-outline'} cm-btn-sm" data-st-qr-order="${escHtml(ord.orderId)}">${escHtml(ord.mealDate)} · ${escHtml(ord.dishName)}</button>`
+                  )
+                  .join('')}
+              </div>`
+            : ''
+        }
+        ${
+          !o
+            ? renderEmptyState('No eligible QR pass for scheduled meals', 'Scheduled active meals each receive a dedicated one-time QR pass.', '<button type="button" class="cm-btn cm-btn-primary cm-btn-sm" data-st-goto="menu">Browse Meal Discovery</button>')
+            : `<div class="cm-qr-ticket">
+                <div class="cm-qr-ticket-head">
+                  <span style="display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13px;color:var(--cm-ink)">${iconHtml(QrCode, { size: 16 })}<span>${escHtml(o.orderId)}${o.qrPass?.passId ? ` · ${escHtml(o.qrPass.passId.slice(0, 12))}` : ''}</span></span>
+                  <span class="cm-pill ${passPillClass}">${passLabel}</span>
+                </div>
+                <div class="cm-qr-ticket-body">
+                  <h2 style="margin:0 0 6px;font-size:22px">${escHtml(o.dishName)}</h2>
+                  <p style="margin:0 0 12px;font-size:13px;color:var(--cm-muted)">Unique single-use credential for this meal order only. Never shared across dates or orders.</p>
+                  ${
+                    passStatus === 'active'
+                      ? `<div style="display:flex;justify-content:center;padding:12px;background:#FFF9F3;border:1px solid var(--cm-border);border-radius:14px;margin-bottom:12px">${renderQrCodeSvg(o.qrToken, 176)}</div>
+                         <div class="cm-qr-token-row">
+                           <div class="cm-qr-code" style="margin:0;font-size:12px;word-break:break-all">${escHtml(o.qrToken)}</div>
+                           <button type="button" id="stCopyQrBtn" class="cm-btn cm-btn-outline cm-btn-sm" data-st-copy-qr="${escHtml(o.qrToken)}">${iconHtml(Copy, { size: 14 })}<span>Copy</span></button>
+                         </div>`
+                      : `<div class="cm-qr-token-row">
+                           <div class="cm-qr-code" style="margin:0;opacity:0.75">${escHtml(o.qrPass?.tokenPrefix || o.qrToken)}</div>
+                         </div>`
+                  }
+                  ${
+                    passStatus === 'active'
+                      ? `<div style="margin-top:10px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap">
+                           <button type="button" id="stRegenerateQrBtn" class="cm-btn cm-btn-outline cm-btn-sm" data-st-regen-qr="${escHtml(o.orderId)}">${iconHtml(RefreshCw, { size: 14 })}<span>Regenerate Pass</span></button>
+                         </div>`
+                      : ''
+                  }
+                  ${o.qrVerifiedAt ? `<p style="color:var(--cm-green);font-weight:600;margin:8px 0 0;display:inline-flex;align-items:center;gap:6px">${iconHtml(CheckCircle2, { size: 15 })}<span>Verified at ${new Date(o.qrVerifiedAt).toLocaleString()}</span></p>` : ''}
+                  <div class="cm-qr-ticket-meta">
+                    <div><small>Date</small><strong>${escHtml(o.mealDate)}</strong></div>
+                    <div><small>Meal Slot</small><strong>${escHtml(o.slotLabel)}</strong></div>
+                    <div><small>Pickup Gate</small><strong>${escHtml(o.pickupPointName)}</strong></div>
+                    ${o.qrPass ? `<div><small>Valid Until</small><strong>${new Date(o.qrPass.validUntil).toLocaleString()}</strong></div>` : ''}
+                  </div>
+                </div>
               </div>`
         }
       </section>`;
   } else {
+    const deliveredCount = d.history.filter((h) => h.status === 'delivered' || h.status === 'handed_over').length;
+    const skippedCount = d.history.filter((h) => h.status === 'skipped').length;
+    const visibleHistory = showAllOrderHistory ? d.history : d.history.slice(0, 8);
+    const visibleSubs = showAllSubHistory ? d.subscriptionHistory : d.subscriptionHistory.slice(0, 6);
+
     canvas.innerHTML = `
       <section class="cm-card" aria-label="Meal history">
-        <h3 style="margin:0 0 12px">Meal History (${d.history.length})</h3>
+        <div class="cm-visual-row" style="margin-bottom:14px;flex-wrap:wrap;gap:10px">
+          <div>
+            <span class="cm-eyebrow">Order &amp; Plan Archive</span>
+            <h3 style="margin:2px 0 0">Meal History (${d.history.length})</h3>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <span class="cm-pill cm-pill-green">${deliveredCount} Delivered</span>
+            <span class="cm-pill cm-pill-muted">${skippedCount} Skipped</span>
+          </div>
+        </div>
         ${
           d.history.length === 0
             ? renderEmptyState('No meal history yet', 'Delivered, skipped, and cancelled meals will appear here.')
@@ -476,27 +786,63 @@ function render(): void {
                 <table class="cm-table">
                   <thead><tr><th>Order</th><th>Date</th><th>Dish</th><th>Pickup Point</th><th>Status</th></tr></thead>
                   <tbody>
-                    ${d.history
+                    ${visibleHistory
                       .map(
                         (h) => `<tr>
                           <td><code>${escHtml(h.orderId)}</code></td>
                           <td>${escHtml(h.mealDate)}</td>
-                          <td>${escHtml(h.dishName)}</td>
+                          <td><strong>${escHtml(h.dishName)}</strong></td>
                           <td>${escHtml(h.pickupPointName)}</td>
-                          <td><span class="cm-pill ${h.status === 'delivered' ? 'cm-pill-green' : 'cm-pill-muted'}">${escHtml(h.status)}</span></td>
+                          <td><span class="cm-pill ${orderStatusPillClass(h.status)}">${escHtml(formatMealHistoryStatus(h.status))}</span></td>
                         </tr>`
                       )
                       .join('')}
                   </tbody>
                 </table>
-              </div>`
+              </div>
+              ${
+                d.history.length > 8
+                  ? `<div style="margin-top:12px;display:flex;justify-content:center">
+                      <button type="button" id="stHistoryToggleBtn" class="cm-btn cm-btn-outline cm-btn-sm">${
+                        showAllOrderHistory ? 'Show Less' : `Show More (${d.history.length - 8} more)`
+                      }</button>
+                    </div>`
+                  : ''
+              }`
         }
-        <h4 style="margin:20px 0 8px">Previous Subscriptions</h4>
-        ${
-          d.subscriptionHistory.length === 0
-            ? renderEmptyState('No previous subscriptions', 'Past or replaced subscription plans will appear here.')
-            : `<ul style="margin:0;padding-left:18px">${d.subscriptionHistory.map((s) => `<li><strong>${escHtml(s.plan)}</strong> — ${escHtml(s.status)} (${escHtml(s.period)})</li>`).join('')}</ul>`
-        }
+
+        <details class="cm-st-sub-history" ${d.subscriptionHistory.length <= 4 ? 'open' : ''}>
+          <summary>
+            <span>Previous Subscriptions (${d.subscriptionHistory.length})</span>
+            <span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--cm-muted)">${iconHtml(ChevronDown, { size: 15 })}<span>Toggle</span></span>
+          </summary>
+          ${
+            d.subscriptionHistory.length === 0
+              ? `<div style="padding:0 16px 16px">${renderEmptyState('No previous subscriptions', 'Past or replaced subscription plans will appear here.')}</div>`
+              : `<div class="cm-st-sub-grid">
+                  ${visibleSubs
+                    .map(
+                      (s) => `<div class="cm-st-sub-item">
+                        <div class="cm-visual-row">
+                          <strong>${escHtml(s.plan.toUpperCase())}</strong>
+                          <span class="cm-pill ${s.status === 'active' ? 'cm-pill-green' : 'cm-pill-muted'}">${escHtml(s.status)}</span>
+                        </div>
+                        <small style="color:var(--cm-muted)">${escHtml(s.period)}</small>
+                      </div>`
+                    )
+                    .join('')}
+                </div>
+                ${
+                  d.subscriptionHistory.length > 6
+                    ? `<div style="padding:0 16px 16px;display:flex;justify-content:center">
+                        <button type="button" id="stSubHistoryToggleBtn" class="cm-btn cm-btn-ghost cm-btn-sm">${
+                          showAllSubHistory ? 'Show Less' : `Show All (${d.subscriptionHistory.length})`
+                        }</button>
+                      </div>`
+                    : ''
+                }`
+          }
+        </details>
       </section>`;
   }
 }
@@ -518,32 +864,37 @@ document.addEventListener('change', async (e) => {
     return;
   }
   if (target.id === 'stOrderPickup') {
-    orderPickupId = target.value;
+    void syncGlobalPickupPoint(target.value);
     return;
   }
   if (target.id === 'stOrderSlot') {
     orderSlotId = target.value;
     return;
   }
-  if (target.id === 'stPickupSelect' && data?.todayOrder) {
-    try {
-      await fetchJson('/api/student/meal-action', {
-        method: 'POST',
-        body: JSON.stringify({ orderId: data.todayOrder.orderId, action: 'change-pickup', pickupPointId: target.value }),
-      });
-      toast('Pickup point updated.');
-      await loadDashboard();
-    } catch (err) {
-      toast((err as Error).message, 'error');
-    }
+  if (target.id === 'stOrderAddon') {
+    orderAddon = target.value as AddonId;
+    return;
+  }
+  if (target.id === 'stPickupSelect') {
+    void syncGlobalPickupPoint(target.value);
+    return;
   }
 });
 
 document.addEventListener('click', async (e) => {
   const el = (e.target as HTMLElement | null)?.closest(
-    '[data-st-tab],[data-st-goto],[data-st-topup],#stTopupCustomBtn,[data-st-skip],[data-st-unskip],[data-st-sub],[data-st-plan],[data-st-select-dish],[data-st-order-dish]'
+    '[data-st-tab],[data-st-goto],#stSidebarPickupBtn,[data-st-copy-qr],[data-st-qr-order],#stRefreshQrBtn,[data-st-regen-qr],#stHistoryToggleBtn,#stSubHistoryToggleBtn,[data-st-topup],#stTopupCustomBtn,[data-st-skip],[data-st-unskip],[data-st-sub],[data-st-plan],[data-st-select-dish],[data-st-order-dish]'
   ) as HTMLElement | null;
   if (!el) return;
+  if (el.id === 'stSidebarPickupBtn') {
+    activeTab = 'menu';
+    shell.closeDrawer();
+    render();
+    queueMicrotask(() => {
+      document.getElementById('stOrderPickup')?.focus();
+    });
+    return;
+  }
   if (el.dataset.stTab) {
     activeTab = el.dataset.stTab as StTab;
     render();
@@ -552,6 +903,48 @@ document.addEventListener('click', async (e) => {
   if (el.dataset.stGoto) {
     activeTab = el.dataset.stGoto as StTab;
     render();
+    return;
+  }
+  if (el.id === 'stHistoryToggleBtn') {
+    showAllOrderHistory = !showAllOrderHistory;
+    render();
+    return;
+  }
+  if (el.id === 'stSubHistoryToggleBtn') {
+    showAllSubHistory = !showAllSubHistory;
+    render();
+    return;
+  }
+  if (el.dataset.stQrOrder) {
+    (window as unknown as { __cmSelectedQrOrderId?: string }).__cmSelectedQrOrderId = el.dataset.stQrOrder;
+    render();
+    return;
+  }
+  if (el.id === 'stRefreshQrBtn') {
+    await loadDashboard();
+    toast('QR pass status refreshed.');
+    return;
+  }
+  if (el.dataset.stRegenQr) {
+    const btn = el instanceof HTMLButtonElement ? el : null;
+    try {
+      await withButtonLoading(btn, 'Regenerating…', async () => {
+        await fetchJson(`/api/student/orders/${encodeURIComponent(el.dataset.stRegenQr!)}/regenerate-qr`, { method: 'POST' });
+        toast('New one-time QR pass issued; previous pass revoked.');
+        await loadDashboard();
+      });
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    }
+    return;
+  }
+  if (el.dataset.stCopyQr) {
+    try {
+      await navigator.clipboard.writeText(el.dataset.stCopyQr);
+      toast('QR pass token copied to clipboard.');
+    } catch {
+      toast('Unable to copy automatically — select the token above.', 'info');
+    }
     return;
   }
 
@@ -575,6 +968,7 @@ document.addEventListener('click', async (e) => {
             mealDate: orderDate,
             pickupPointId: orderPickupId,
             slotId: orderSlotId || undefined,
+            addonType: orderAddon,
           }),
         });
         toast(`Meal scheduled for ${orderDate}.`);

@@ -1,3 +1,7 @@
+import { mountIcons } from './ui/icons.js';
+
+mountIcons(document);
+
 const loginForm = document.getElementById('saLoginForm') as HTMLFormElement | null;
 const errorBox = document.getElementById('loginError') as HTMLElement | null;
 const usernameEl = document.getElementById('saUsername') as HTMLInputElement | null;

@@ -31,7 +31,7 @@ async function main() {
   const pub = await publicRepository.getPublicMenu();
   const cMenu = await campusMenuRepository.listAll();
   const bal = await studentRepository.topUpWalletTx('STU-101', 500);
-  const sub = await studentRepository.activateSubscriptionTx('STU-101', '3-day');
+  const sub = await studentRepository.activateSubscriptionTx('STU-101', 'trial-1');
   const saOv = await superAdminRepository.getOverview();
   const adOv = await adminRepository.getOverview({ id: 'ADM-401', name: 'Naina S.', email: 'naina.ops@campusmeals.in' });
 

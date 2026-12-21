@@ -1,4 +1,7 @@
+import { animate } from 'motion';
+import { prefersReducedMotion } from '../visual/gpu-fallback.js';
 import { setAriaExpanded } from './a11y.js';
+import { iconHtml, Menu, mountIcons } from './icons.js';
 
 export interface PortalShellOptions {
   sidebarSelector?: string;
@@ -35,8 +38,7 @@ export function initPortalShell(options: PortalShellOptions): PortalShellHandle 
     toggleBtn.setAttribute('aria-controls', sidebar.id);
     toggleBtn.setAttribute('aria-expanded', 'false');
     toggleBtn.setAttribute('aria-label', 'Open navigation menu');
-    toggleBtn.innerHTML =
-      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Menu</span>';
+    toggleBtn.innerHTML = `${iconHtml(Menu, { size: 18 })}<span>Menu</span>`;
 
     const leftWrap = document.createElement('div');
     leftWrap.className = 'cm-topbar-left';
@@ -67,6 +69,9 @@ export function initPortalShell(options: PortalShellOptions): PortalShellHandle 
     document.body.classList.add('cm-drawer-open');
     setAriaExpanded(toggleBtn, true);
     toggleBtn?.setAttribute('aria-label', 'Close navigation menu');
+    if (!prefersReducedMotion()) {
+      animate(sidebar, { x: [-24, 0], opacity: [0.7, 1] }, { duration: 0.22, ease: [0.22, 1, 0.36, 1] });
+    }
     const firstNav = sidebar.querySelector<HTMLElement>('button, a');
     firstNav?.focus();
   };
@@ -132,6 +137,9 @@ export function initPortalShell(options: PortalShellOptions): PortalShellHandle 
   // Initialize aria-current on the initially active tab
   const initialActive = navButtons.find((b) => b.classList.contains('active'))?.getAttribute(options.tabAttribute);
   if (initialActive) setActiveTab(initialActive);
+
+  // Hydrate any data-cm-icon placeholders in the portal shell
+  mountIcons(document);
 
   return {
     setActiveTab,

@@ -4,18 +4,50 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Rider Portal — Campus Meals</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/portal.css" />
   <script type="module" src="/dist-client/portal-rider.js"></script>
 </head>
 <body class="cm-portal-body">
   <div class="cm-portal-shell">
-    <aside class="cm-portal-sidebar">
-      <a class="cm-brand" href="/"><span class="cm-brand-mark">CM</span><span>Campus Meals</span></a>
-      <nav class="cm-portal-nav">
-        <button class="active" data-rd-tab="route">Batch Route &amp; QR Scan</button>
-        <button data-rd-tab="completed">Completed Handovers</button>
+    <aside class="cm-portal-sidebar cm-st-sidebar" id="portalSidebar" aria-label="Rider navigation">
+      <div class="cm-st-sb-brand">
+        <a class="cm-brand" href="/">
+          <span class="cm-brand-mark">CM</span>
+          <span class="cm-st-sb-wordmark">
+            <strong>Campus Meals</strong>
+            <small>CAMPUS DINING</small>
+          </span>
+        </a>
+      </div>
+
+      <div class="cm-st-sb-profile" id="rdSidebarProfile">
+        <span class="cm-st-sb-avatar" id="rdSideAvatar" aria-hidden="true">RD</span>
+        <div class="cm-st-sb-user">
+          <strong id="rdSideName">Delivery Partner</strong>
+          <small id="rdSideZone">Campus Loop</small>
+        </div>
+        <span class="cm-st-sb-dot" id="rdSideDot" title="Shift Status" aria-hidden="true"></span>
+      </div>
+
+      <nav class="cm-portal-nav" aria-label="Rider sections">
+        <button class="active" data-rd-tab="route"><span data-cm-icon="bike" data-cm-icon-size="16"></span><span>Batch Route &amp; QR Scan</span></button>
+        <button data-rd-tab="earnings"><span data-cm-icon="wallet" data-cm-icon-size="16"></span><span>Earnings &amp; Performance</span></button>
+        <button data-rd-tab="completed"><span data-cm-icon="check-circle" data-cm-icon-size="16"></span><span>Completed Handovers</span></button>
       </nav>
-      <button class="cm-btn cm-btn-ghost cm-btn-sm" id="rdLogoutBtn">Sign Out</button>
+
+      <div class="cm-st-sb-footer">
+        <div class="cm-st-sb-pickup" style="cursor:default">
+          <span data-cm-icon="truck" data-cm-icon-size="15"></span>
+          <span>
+            <small>Dispatch Status</small>
+            <strong id="rdSideStatus">Online</strong>
+          </span>
+        </div>
+        <button class="cm-btn cm-btn-ghost cm-btn-sm cm-st-sb-logout" id="rdLogoutBtn"><span data-cm-icon="log-out" data-cm-icon-size="15"></span><span>Sign Out</span></button>
+      </div>
     </aside>
 
     <div class="cm-portal-main">
