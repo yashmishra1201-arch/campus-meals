@@ -231,6 +231,9 @@ function syncModalUi(): void {
   if (loginForm) loginForm.hidden = authMode !== 'login';
   if (registerForm) registerForm.hidden = authMode !== 'register';
   if (recoverForm) recoverForm.hidden = authMode !== 'recover';
+  if (demoSection && demoAccounts.length > 0) {
+    demoSection.hidden = authMode !== 'login';
+  }
 
   if (authMode === 'login') {
     if (modalTitleEl) modalTitleEl.textContent = cfg.loginTitle;
@@ -537,16 +540,20 @@ async function loadDemoAccounts(): Promise<void> {
     if (!data.enabled || !Array.isArray(data.accounts) || data.accounts.length === 0) return;
 
     demoAccounts = data.accounts;
-    if (demoSection) demoSection.hidden = false;
+    if (demoSection) demoSection.hidden = authMode !== 'login';
     if (demoGrid) {
       demoGrid.innerHTML = demoAccounts
         .map(
           (acc) => `<button type="button" class="cm-demo-btn" data-demo-role="${acc.role}">
             <strong>${acc.role === 'admin' ? 'Ops Admin' : acc.role[0].toUpperCase() + acc.role.slice(1)}</strong>
-            <small>Fill ${acc.role === 'admin' ? 'Admin' : acc.role[0].toUpperCase() + acc.role.slice(1)}</small>
+            <small>Use ${acc.role === 'admin' ? 'Admin' : acc.role[0].toUpperCase() + acc.role.slice(1)} Demo</small>
           </button>`
         )
         .join('');
+    }
+    if (quickDemoBtn) {
+      quickDemoBtn.hidden = false;
+      quickDemoBtn.textContent = 'Sign In with Selected Demo Account';
     }
   } catch {
     // Demo section remains hidden if unavailable
@@ -569,6 +576,11 @@ demoGrid?.addEventListener('click', (e) => {
 });
 
 quickDemoBtn?.addEventListener('click', async () => {
+  const activeAcc = demoAccounts.find((a) => a.role === selectedRole);
+  if (activeAcc) {
+    if (loginIdInput) loginIdInput.value = activeAcc.identifier;
+    if (loginPassInput) loginPassInput.value = activeAcc.password;
+  }
   await submitLogin();
 });
 
