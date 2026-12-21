@@ -64,6 +64,11 @@ function hashToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
+function savePortalUsers(users: PortalUserRecord[]): void {
+  ensureDir();
+  fs.writeFileSync(PORTAL_USERS_PATH, JSON.stringify(users, null, 2), 'utf8');
+}
+
 export function loadPortalUsers(): PortalUserRecord[] {
   ensureDir();
   if (fs.existsSync(PORTAL_USERS_PATH)) {
@@ -342,4 +347,204 @@ export function logoutPortalUser(req: http.IncomingMessage): string {
     saveSessions(sessions.filter((s) => s.tokenHash !== tokenHash));
   }
   return buildPortalCookie('', req, 0);
+}
+
+export type SelfRegisterRole = 'student' | 'rider' | 'restaurant';
+
+const recoveryTokens = new Map<string, { userId: string; codeHash: string; expiresAt: number }>();
+
+export function registerPortalUser(
+  params: {
+    role: SelfRegisterRole;
+    name: string;
+    email: string;
+    password: string;
+    campusZone?: string;
+    restaurantName?: string;
+  },
+  req: http.IncomingMessage
+): {
+  ok: boolean;
+  status: number;
+  error?: string;
+  cookie?: string;
+  user?: Omit<PortalUserRecord, 'passwordHash'>;
+} {
+  const ip = getClientIp(req);
+  const name = params.name.trim();
+  const email = params.email.trim().toLowerCase();
+  const password = params.password;
+  const role = params.role;
+
+  if (!['student', 'rider', 'restaurant'].includes(role)) {
+    return { ok: false, status: 400, error: 'Registration is only available for Student, Restaurant, or Rider portals.' };
+  }
+  if (name.length < 2) {
+    return { ok: false, status: 400, error: 'Please enter your full name (at least 2 characters).' };
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { ok: false, status: 400, error: 'Please enter a valid email address.' };
+  }
+  if (password.length < 8) {
+    return { ok: false, status: 400, error: 'Password must be at least 8 characters long.' };
+  }
+
+  const users = loadPortalUsers();
+  if (users.some((u) => u.email.toLowerCase() === email)) {
+    return { ok: false, status: 409, error: 'An account with this email already exists. Please sign in instead.' };
+  }
+
+  const baseUsername = email.split('@')[0].replace(/[^a-z0-9._-]/g, '') || role;
+  let username = baseUsername;
+  let suffix = 1;
+  while (users.some((u) => u.username.toLowerCase() === username.toLowerCase())) {
+    username = `${baseUsername}${suffix++}`;
+  }
+
+  const prefix = role === 'student' ? 'STU' : role === 'rider' ? 'RID' : 'KIT';
+  const id = `${prefix}-${crypto.randomInt(1000, 9999)}${Date.now().toString().slice(-3)}`;
+  const now = new Date().toISOString();
+  const displayName =
+    role === 'restaurant' && params.restaurantName?.trim()
+      ? `${name} (${params.restaurantName.trim()})`
+      : name;
+
+  const newUser: PortalUserRecord = {
+    id,
+    username,
+    email,
+    name: displayName,
+    role,
+    status: 'active',
+    passwordHash: hashPassword(password),
+    restaurantId: role === 'restaurant' ? `REST-${crypto.randomInt(10, 99)}` : undefined,
+    campusZone: params.campusZone?.trim() || (role === 'student' ? 'Ganga Block A' : role === 'rider' ? 'North Loop' : 'Campus Partner Kitchen'),
+    createdAt: now,
+  };
+
+  users.push(newUser);
+  savePortalUsers(users);
+
+  const rawToken = crypto.randomBytes(32).toString('hex');
+  const sessions = loadSessions();
+  sessions.push({
+    tokenHash: hashToken(rawToken),
+    userId: newUser.id,
+    role: newUser.role,
+    createdAt: now,
+    expiresAt: Date.now() + SESSION_TTL_MS,
+    ip,
+  });
+  saveSessions(sessions);
+
+  appendPortalAudit({
+    actor: newUser.email,
+    role: newUser.role,
+    action: 'PORTAL_REGISTER_SUCCESS',
+    outcome: 'success',
+    ip,
+    detail: `Registered new ${newUser.role} account.`,
+  });
+
+  const { passwordHash: _omit, ...safeUser } = newUser;
+  return {
+    ok: true,
+    status: 201,
+    cookie: buildPortalCookie(rawToken, req, Math.floor(SESSION_TTL_MS / 1000)),
+    user: safeUser,
+  };
+}
+
+export function requestPortalPasswordRecovery(
+  identifier: string,
+  expectedRole: PortalRole | undefined,
+  req: http.IncomingMessage
+): { ok: boolean; status: number; message: string; demoCode?: string } {
+  const ip = getClientIp(req);
+  const cleanId = identifier.trim().toLowerCase();
+  if (!cleanId) {
+    return { ok: false, status: 400, message: 'Enter your email or username.' };
+  }
+
+  const users = loadPortalUsers();
+  const user = users.find((u) => u.username.toLowerCase() === cleanId || u.email.toLowerCase() === cleanId);
+  if (!user || (expectedRole && user.role !== expectedRole)) {
+    appendPortalAudit({
+      actor: cleanId,
+      role: expectedRole || 'unknown',
+      action: 'PORTAL_PASSWORD_RECOVERY_REQUEST',
+      outcome: 'failure',
+      ip,
+      detail: 'Recovery requested for unknown or mismatched-role account.',
+    });
+    return {
+      ok: true,
+      status: 200,
+      message: 'If a matching portal account exists, a 6-digit recovery code has been issued.',
+    };
+  }
+
+  const code = String(crypto.randomInt(100000, 999999));
+  recoveryTokens.set(user.id, {
+    userId: user.id,
+    codeHash: hashToken(code),
+    expiresAt: Date.now() + 15 * 60 * 1000,
+  });
+
+  appendPortalAudit({
+    actor: user.email,
+    role: user.role,
+    action: 'PORTAL_PASSWORD_RECOVERY_REQUEST',
+    outcome: 'success',
+    ip,
+    detail: 'Issued 15-minute recovery code.',
+  });
+
+  const showDemoCode = process.env.NODE_ENV !== 'production' || process.env.ENABLE_DEMO_ACCOUNTS === 'true';
+  return {
+    ok: true,
+    status: 200,
+    message: 'Recovery code issued. Enter the 6-digit code and your new password below.',
+    ...(showDemoCode ? { demoCode: code } : {}),
+  };
+}
+
+export function resetPortalPasswordWithCode(
+  params: { identifier: string; code: string; newPassword: string; expectedRole?: PortalRole },
+  req: http.IncomingMessage
+): { ok: boolean; status: number; error?: string; message?: string } {
+  const ip = getClientIp(req);
+  const cleanId = params.identifier.trim().toLowerCase();
+  if (!cleanId || !params.code.trim()) {
+    return { ok: false, status: 400, error: 'Email/username and recovery code are required.' };
+  }
+  if (params.newPassword.length < 8) {
+    return { ok: false, status: 400, error: 'New password must be at least 8 characters long.' };
+  }
+
+  const users = loadPortalUsers();
+  const user = users.find((u) => u.username.toLowerCase() === cleanId || u.email.toLowerCase() === cleanId);
+  if (!user || (params.expectedRole && user.role !== params.expectedRole)) {
+    return { ok: false, status: 400, error: 'Invalid recovery code or account.' };
+  }
+
+  const entry = recoveryTokens.get(user.id);
+  if (!entry || entry.expiresAt < Date.now() || entry.codeHash !== hashToken(params.code.trim())) {
+    return { ok: false, status: 400, error: 'Invalid or expired recovery code.' };
+  }
+
+  user.passwordHash = hashPassword(params.newPassword);
+  savePortalUsers(users);
+  recoveryTokens.delete(user.id);
+
+  appendPortalAudit({
+    actor: user.email,
+    role: user.role,
+    action: 'PORTAL_PASSWORD_RESET',
+    outcome: 'success',
+    ip,
+    detail: 'Password updated via recovery code.',
+  });
+
+  return { ok: true, status: 200, message: 'Password updated successfully. You can now sign in.' };
 }

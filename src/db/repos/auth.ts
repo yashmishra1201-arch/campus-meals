@@ -112,6 +112,42 @@ export const authRepository = {
     return deleted || null;
   },
 
+  async createPortalUser(params: {
+    id: string;
+    username: string;
+    email: string;
+    name: string;
+    role: 'student' | 'rider' | 'restaurant';
+    password: string;
+    restaurantId?: string;
+    campusZone?: string;
+  }) {
+    const db = getDb();
+    const [created] = await db
+      .insert(users)
+      .values({
+        id: params.id,
+        username: params.username,
+        email: params.email.toLowerCase(),
+        name: params.name,
+        role: params.role,
+        status: 'active',
+        passwordHash: hashPasswordScrypt(params.password),
+        restaurantId: params.restaurantId ?? null,
+        campusZone: params.campusZone ?? null,
+      })
+      .returning();
+    return created;
+  },
+
+  async updateUserPassword(userId: string, newPassword: string) {
+    const db = getDb();
+    await db
+      .update(users)
+      .set({ passwordHash: hashPasswordScrypt(newPassword), updatedAt: new Date() })
+      .where(eq(users.id, userId));
+  },
+
   async appendAuditLog(entry: { actor: string; action: string; outcome: string; ip: string; detail: string }) {
     const db = getDb();
     await db.insert(auditLogs).values({
