@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { getPublishedCampusDishes } from './campus-menu.js';
 
-const DATA_DIR = path.resolve(process.cwd(), '.data');
+const DATA_DIR = process.env.VERCEL ? path.join('/tmp', '.cm-data') : path.resolve(process.cwd(), '.data');
 const OPS_PATH = path.join(DATA_DIR, 'portal-ops.json');
 
 export type PlanTier = '3-day' | '6-day' | 'monthly';

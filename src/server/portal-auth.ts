@@ -4,7 +4,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { getClientIp, parseCookies } from './super-admin.js';
 
-const DATA_DIR = path.resolve(process.cwd(), '.data');
+const DATA_DIR = process.env.VERCEL ? path.join('/tmp', '.cm-data') : path.resolve(process.cwd(), '.data');
 const PORTAL_USERS_PATH = path.join(DATA_DIR, 'portal-users.json');
 const PORTAL_SESSIONS_PATH = path.join(DATA_DIR, 'portal-sessions.json');
 const PORTAL_AUDIT_PATH = path.join(DATA_DIR, 'portal-audit.json');

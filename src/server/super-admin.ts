@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 
-const DATA_DIR = path.resolve(process.cwd(), '.data');
+const DATA_DIR = process.env.VERCEL ? path.join('/tmp', '.cm-data') : path.resolve(process.cwd(), '.data');
 const SA_ACCOUNT_PATH = path.join(DATA_DIR, 'super-admin.json');
 const SA_SESSIONS_PATH = path.join(DATA_DIR, 'super-admin-sessions.json');
 const SA_AUDIT_PATH = path.join(DATA_DIR, 'super-admin-audit.json');

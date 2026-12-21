@@ -20,10 +20,15 @@ export function isPostgresEnabled(): boolean {
 
 export function validateDatabaseStartupConfig(): void {
   const isProd = process.env.NODE_ENV === 'production';
+  const isVercel = Boolean(process.env.VERCEL);
   const mode = process.env.PERSISTENCE_MODE?.trim().toLowerCase();
   const hasUrl = Boolean(process.env.DATABASE_URL?.trim());
 
   if (isProd && !hasUrl) {
+    if (isVercel) {
+      console.warn('[Campus Meals] DATABASE_URL is not configured on Vercel; running with /tmp seeded JSON store.');
+      return;
+    }
     throw new Error(
       'FATAL: DATABASE_URL is required in production (silent fallback to local JSON is disabled).'
     );

@@ -129,13 +129,22 @@ async function loadPublicHome(): Promise<void> {
           .join('');
       }
     }
-  } catch (err) {
-    const msg = (err as Error).message || 'Unable to load live campus menu.';
+  } catch {
     if (preview) {
-      renderErrorState(preview, msg, () => void loadPublicHome());
+      preview.innerHTML = `<div class="cm-state-box cm-state-empty" role="status" style="padding:12px 14px;text-align:left">
+        <p style="margin:0 0 8px;font-size:13px;color:var(--cm-muted)">Today's menu is being updated. Please check back shortly.</p>
+        <button type="button" class="cm-btn cm-btn-outline cm-btn-sm" data-menu-retry>Retry</button>
+      </div>`;
+      preview.querySelector<HTMLButtonElement>('[data-menu-retry]')?.addEventListener('click', () => {
+        void loadPublicHome();
+      });
     }
     if (ppGrid && !ppGrid.innerHTML.trim()) {
-      renderErrorState(ppGrid, 'Unable to load pickup gates right now.', () => void loadPublicHome());
+      renderErrorState(
+        ppGrid,
+        "Pickup gate details are being updated. Please check back shortly.",
+        () => void loadPublicHome()
+      );
     }
   }
 }

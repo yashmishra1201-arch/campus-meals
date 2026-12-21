@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const DATA_DIR = path.resolve(process.cwd(), '.data');
+const DATA_DIR = process.env.VERCEL ? path.join('/tmp', '.cm-data') : path.resolve(process.cwd(), '.data');
 const CAMPUS_MENU_PATH = path.join(DATA_DIR, 'campus-menu.json');
 
 export interface CampusMenuEntry {

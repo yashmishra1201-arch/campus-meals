@@ -7,7 +7,7 @@ import type {
   OAuthTokenBundle,
 } from './types.js';
 
-const DATA_DIR = path.resolve(process.cwd(), '.data');
+const DATA_DIR = process.env.VERCEL ? path.join('/tmp', '.cm-data') : path.resolve(process.cwd(), '.data');
 const DB_PATH = path.join(DATA_DIR, 'campus-meals-db.json');
 const TOKEN_PATH = path.join(DATA_DIR, 'mcp-tokens.json');
 const CLIENT_REG_PATH = path.join(DATA_DIR, 'mcp-oauth-client.json');

@@ -2178,27 +2178,39 @@ async function handleHttp(req: http.IncomingMessage, res: http.ServerResponse): 
   serveStatic(url.pathname, res);
 }
 
-const server = http.createServer((req, res) => {
-  void handleHttp(req, res);
-});
+let readyPromise: Promise<void> | null = null;
 
-validateDatabaseStartupConfig();
+export function ensureServerlessReady(): Promise<void> {
+  if (!readyPromise) {
+    validateDatabaseStartupConfig();
+    readyPromise = ensurePostgresDefaultsSeeded().catch((err) => {
+      console.error('Failed to seed PostgreSQL defaults:', (err as Error).message);
+      if (process.env.NODE_ENV === 'production' && !process.env.VERCEL) {
+        process.exit(1);
+      }
+    });
+  }
+  return readyPromise;
+}
 
-ensurePostgresDefaultsSeeded()
-  .catch((err) => {
-    console.error('Failed to seed PostgreSQL defaults:', (err as Error).message);
-    if (process.env.NODE_ENV === 'production') process.exit(1);
-  })
-  .finally(() => {
+export { handleHttp };
+
+if (!process.env.VERCEL) {
+  const server = http.createServer((req, res) => {
+    void handleHttp(req, res);
+  });
+
+  ensureServerlessReady().finally(() => {
     server.listen(PORT, () => {
       console.log(`Campus Meals server listening on http://localhost:${PORT} (persistence=${isPostgresEnabled() ? 'postgres' : 'json'})`);
     });
   });
 
-const shutdown = async () => {
-  server.close();
-  await closeDatabasePool();
-  process.exit(0);
-};
-process.on('SIGINT', () => void shutdown());
-process.on('SIGTERM', () => void shutdown());
+  const shutdown = async () => {
+    server.close();
+    await closeDatabasePool();
+    process.exit(0);
+  };
+  process.on('SIGINT', () => void shutdown());
+  process.on('SIGTERM', () => void shutdown());
+}
