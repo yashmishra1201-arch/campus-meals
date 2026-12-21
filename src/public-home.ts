@@ -19,15 +19,18 @@ interface PublicMenuResponse {
 function initPublicMobileNav(): void {
   const btn = document.getElementById('publicMenuBtn') as HTMLButtonElement | null;
   const nav = document.getElementById('publicMobileNav');
+  const header = btn?.closest('.cm-nav');
   if (!btn || !nav) return;
 
-  const setOpen = (open: boolean) => {
+  const setOpen = (open: boolean, restoreFocus = false) => {
     nav.classList.toggle('open', open);
     setAriaExpanded(btn, open);
     btn.setAttribute('aria-label', open ? 'Close navigation menu' : 'Open navigation menu');
+    if (!open && restoreFocus) btn.focus();
   };
 
-  btn.addEventListener('click', () => {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
     setOpen(!nav.classList.contains('open'));
   });
 
@@ -35,10 +38,23 @@ function initPublicMobileNav(): void {
     a.addEventListener('click', () => setOpen(false));
   });
 
+  document.addEventListener('click', (e) => {
+    if (!nav.classList.contains('open')) return;
+    const target = e.target as Node | null;
+    if (header && target && !header.contains(target)) {
+      setOpen(false);
+    }
+  });
+
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && nav.classList.contains('open')) {
+      setOpen(false, true);
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    if (window.innerWidth > 960 && nav.classList.contains('open')) {
       setOpen(false);
-      btn.focus();
     }
   });
 }
@@ -50,7 +66,7 @@ async function loadPublicHome(): Promise<void> {
   const ppGrid = document.getElementById('publicPickupGrid');
 
   try {
-    const res = await fetch('/api/public/menu');
+    const res = await fetch('/api/public/menu', { cache: 'no-store' });
     if (!res.ok) throw new Error(`Menu service returned HTTP ${res.status}`);
     const data = (await res.json()) as PublicMenuResponse;
 
@@ -130,9 +146,12 @@ async function loadPublicHome(): Promise<void> {
       }
     }
   } catch (err) {
-    const msg = (err as Error).message || 'Unable to load live campus menu.';
+    const msg = (err as Error).message || 'Live menu service is temporarily unavailable.';
     if (preview) {
-      renderErrorState(preview, msg, () => void loadPublicHome());
+      renderErrorState(preview, `Live menu preview is temporarily unavailable (${msg}).`, () => {
+        preview.innerHTML = `<p style="margin:0;color:var(--cm-muted);font-size:13px">Refreshing live Campus Meals menu…</p>`;
+        void loadPublicHome();
+      });
     }
     if (ppGrid && !ppGrid.innerHTML.trim()) {
       renderErrorState(ppGrid, 'Unable to load pickup gates right now.', () => void loadPublicHome());

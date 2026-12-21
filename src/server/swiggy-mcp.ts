@@ -81,10 +81,40 @@ interface OAuthMetadata {
 interface PendingPkceAuth {
   codeVerifier: string;
   redirectUri: string;
-  createdAt: number;
+  expiresAt: number;
 }
 
-const pendingStates = new Map<string, PendingPkceAuth>();
+const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
+const localPendingStates = new Map<string, PendingPkceAuth>();
+
+async function persistSaveOauthState(state: string, codeVerifier: string, redirectUri: string): Promise<void> {
+  const expiresAtMs = Date.now() + OAUTH_STATE_TTL_MS;
+  if (isPostgresEnabled()) {
+    await mcpRepository.saveOauthState({
+      state,
+      codeVerifier,
+      redirectUri,
+      expiresAt: new Date(expiresAtMs),
+    });
+    return;
+  }
+  const now = Date.now();
+  for (const [k, v] of localPendingStates.entries()) {
+    if (v.expiresAt <= now) localPendingStates.delete(k);
+  }
+  localPendingStates.set(state, { codeVerifier, redirectUri, expiresAt: expiresAtMs });
+}
+
+async function persistConsumeOauthState(state: string): Promise<{ codeVerifier: string; redirectUri: string } | null> {
+  if (!state) return null;
+  if (isPostgresEnabled()) {
+    return mcpRepository.consumeOauthState(state);
+  }
+  const entry = localPendingStates.get(state);
+  localPendingStates.delete(state);
+  if (!entry || entry.expiresAt <= Date.now()) return null;
+  return { codeVerifier: entry.codeVerifier, redirectUri: entry.redirectUri };
+}
 
 let mcpSessionId: string | null = null;
 let cachedTools: McpToolSchema[] = [];
@@ -92,7 +122,11 @@ let lastConnectionError: string | null = null;
 let lastConnectedAt: string | null = null;
 let rpcCounter = 1;
 
-const MCP_TIMEOUT_MS = Number(process.env.SWIGGY_MCP_TIMEOUT_MS || 20_000);
+const MCP_TIMEOUT_MS = process.env.SWIGGY_MCP_TIMEOUT_MS
+  ? Number(process.env.SWIGGY_MCP_TIMEOUT_MS)
+  : process.env.VERCEL === '1'
+    ? 8_500
+    : 20_000;
 
 function base64Url(buf: Buffer): string {
   return buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -175,17 +209,7 @@ export async function startOAuthPkce(redirectUri: string): Promise<{ authorizeUr
   const codeChallenge = base64Url(crypto.createHash('sha256').update(codeVerifier).digest());
   const state = base64Url(crypto.randomBytes(24));
 
-  pendingStates.set(state, {
-    codeVerifier,
-    redirectUri,
-    createdAt: Date.now(),
-  });
-
-  // Clean stale states older than 15 minutes
-  const cutoff = Date.now() - 15 * 60 * 1000;
-  for (const [key, val] of pendingStates.entries()) {
-    if (val.createdAt < cutoff) pendingStates.delete(key);
-  }
+  await persistSaveOauthState(state, codeVerifier, redirectUri);
 
   const params = new URLSearchParams({
     response_type: 'code',
@@ -205,11 +229,10 @@ export async function startOAuthPkce(redirectUri: string): Promise<{ authorizeUr
 }
 
 export async function completeOAuthPkce(code: string, state: string): Promise<OAuthTokenBundle> {
-  const pending = pendingStates.get(state);
+  const pending = await persistConsumeOauthState(state);
   if (!pending) {
     throw new Error('Invalid or expired OAuth state parameter.');
   }
-  pendingStates.delete(state);
 
   const meta = await fetchOAuthMetadata();
   const client = await persistLoadClientReg(pending.redirectUri);

@@ -1,8 +1,9 @@
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq, gt, lt } from 'drizzle-orm';
 import { getDb } from '../client.js';
 import {
   mcpActivityLogs,
   mcpOauthClients,
+  mcpOauthStates,
   mcpSearchHistory,
   mcpShortlisted,
   mcpSyncedMenus,
@@ -324,5 +325,44 @@ export const mcpRepository = {
       redirectUri: row.redirectUri,
       registeredAt: row.registeredAt.toISOString(),
     };
+  },
+
+  async saveOauthState(entry: { state: string; codeVerifier: string; redirectUri: string; expiresAt: Date }) {
+    const db = getDb();
+    const now = new Date();
+    await db.delete(mcpOauthStates).where(lt(mcpOauthStates.expiresAt, now));
+    await db
+      .insert(mcpOauthStates)
+      .values({
+        state: entry.state,
+        codeVerifier: entry.codeVerifier,
+        redirectUri: entry.redirectUri,
+        createdAt: now,
+        expiresAt: entry.expiresAt,
+      })
+      .onConflictDoUpdate({
+        target: mcpOauthStates.state,
+        set: {
+          codeVerifier: entry.codeVerifier,
+          redirectUri: entry.redirectUri,
+          createdAt: now,
+          expiresAt: entry.expiresAt,
+        },
+      });
+  },
+
+  async consumeOauthState(state: string): Promise<{ codeVerifier: string; redirectUri: string } | null> {
+    const db = getDb();
+    const now = new Date();
+    // Atomic single-use consumption; expired rows are ignored and pruned.
+    const [deleted] = await db
+      .delete(mcpOauthStates)
+      .where(and(eq(mcpOauthStates.state, state), gt(mcpOauthStates.expiresAt, now)))
+      .returning({
+        codeVerifier: mcpOauthStates.codeVerifier,
+        redirectUri: mcpOauthStates.redirectUri,
+      });
+    await db.delete(mcpOauthStates).where(lt(mcpOauthStates.expiresAt, now));
+    return deleted ?? null;
   },
 };
