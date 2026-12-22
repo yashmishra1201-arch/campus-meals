@@ -374,7 +374,8 @@ export function getDemoAccountsConfig(): {
   enabled: boolean;
   accounts: DemoAccountEntry[];
 } {
-  const enabled = process.env.NODE_ENV !== 'production' || process.env.ENABLE_DEMO_ACCOUNTS === 'true';
+  const explicit = process.env.ENABLE_DEMO_ACCOUNTS?.trim().toLowerCase();
+  const enabled = explicit === 'false' ? false : process.env.NODE_ENV !== 'production' || explicit === 'true' || Boolean(process.env.VERCEL);
   if (!enabled) {
     return { enabled: false, accounts: [] };
   }
@@ -727,7 +728,8 @@ export function requestPortalPasswordRecovery(
     detail: 'Issued 15-minute recovery code.',
   });
 
-  const showDemoCode = process.env.NODE_ENV !== 'production' || process.env.ENABLE_DEMO_ACCOUNTS === 'true';
+  const explicit = process.env.ENABLE_DEMO_ACCOUNTS?.trim().toLowerCase();
+  const showDemoCode = explicit === 'false' ? false : process.env.NODE_ENV !== 'production' || explicit === 'true' || Boolean(process.env.VERCEL);
   return {
     ok: true,
     status: 200,

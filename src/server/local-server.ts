@@ -438,12 +438,22 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
         });
         await recordAudit(req, u.email, 'PORTAL_DEMO_LOGIN_SUCCESS', 'success', `1-click demo sign-in to ${u.role} portal.`);
         const { passwordHash: _omit, ...safeUser } = u;
-        sendJson(
-          res,
-          200,
-          { authenticated: true, isDemo: true, user: safeUser },
-          { 'Set-Cookie': buildPortalCookie(token, req, 8 * 60 * 60) }
-        );
+        const cookies: string[] = [buildPortalCookie(token, req, 8 * 60 * 60)];
+        if (role === 'admin') {
+          let sa = await authRepository.ensureSuperAdminSeeded();
+          if (!sa) sa = await authRepository.findUserByIdentifier('sa-demo');
+          if (sa) {
+            const saToken = await authRepository.createSession({
+              userId: sa.id,
+              role: 'super_admin',
+              ip: getClientIp(req),
+              ttlMs: 8 * 60 * 60 * 1000,
+            });
+            cookies.push(buildSessionCookie(saToken, req, 8 * 60 * 60));
+          }
+        }
+        res.setHeader('Set-Cookie', cookies);
+        sendJson(res, 200, { authenticated: true, isDemo: true, user: safeUser });
         return;
       }
       const result = attemptPortalDemoLogin(role, req);
@@ -451,12 +461,14 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
         sendJson(res, result.status, { error: result.error });
         return;
       }
-      sendJson(
-        res,
-        200,
-        { authenticated: true, isDemo: true, user: result.user },
-        result.cookie ? { 'Set-Cookie': result.cookie } : undefined
-      );
+      const cookies: string[] = [];
+      if (result.cookie) cookies.push(result.cookie);
+      if (role === 'admin') {
+        const saRes = attemptSuperAdminDemoLogin(req);
+        if (saRes.ok && saRes.cookie) cookies.push(saRes.cookie);
+      }
+      if (cookies.length > 0) res.setHeader('Set-Cookie', cookies);
+      sendJson(res, 200, { authenticated: true, isDemo: true, user: result.user });
       return;
     }
 
@@ -570,12 +582,17 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     if (method === 'POST' && p === '/api/auth/logout') {
       if (isPostgresEnabled()) {
         const token = parseCookies(req)[PORTAL_COOKIE_NAME];
+        const saToken = parseCookies(req)[SA_COOKIE_NAME];
         if (token) await authRepository.deleteSession(token);
-        sendJson(res, 200, { ok: true }, { 'Set-Cookie': buildPortalCookie('', req, 0) });
+        if (saToken) await authRepository.deleteSession(saToken);
+        res.setHeader('Set-Cookie', [buildPortalCookie('', req, 0), buildSessionCookie('', req, 0)]);
+        sendJson(res, 200, { ok: true });
         return;
       }
-      const clearCookie = logoutPortalUser(req);
-      sendJson(res, 200, { ok: true }, { 'Set-Cookie': clearCookie });
+      const clearPortal = logoutPortalUser(req);
+      const clearSa = logoutSuperAdmin(req);
+      res.setHeader('Set-Cookie', [clearPortal, clearSa]);
+      sendJson(res, 200, { ok: true });
       return;
     }
 

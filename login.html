@@ -373,9 +373,7 @@
           <a href="/contact">Contact</a>
         </nav>
         <div class="cm-gw-admin-links">
-          <button type="button" class="cm-gw-admin-trigger" data-open-auth="admin" data-auth-mode="login">Operations Admin</button>
-          <span aria-hidden="true">·</span>
-          <a href="/super-admin/login">Super Admin</a>
+          <button type="button" class="cm-gw-admin-trigger" data-open-auth="admin" data-auth-mode="login">Admin &amp; Super Admin Portal</button>
         </div>
       </div>
     </div>
@@ -406,7 +404,7 @@
         <button type="button" role="tab" aria-selected="true" class="cm-auth-tab active" data-login-role="student">Student</button>
         <button type="button" role="tab" aria-selected="false" class="cm-auth-tab" data-login-role="restaurant">Restaurant</button>
         <button type="button" role="tab" aria-selected="false" class="cm-auth-tab" data-login-role="rider">Rider</button>
-        <button type="button" role="tab" aria-selected="false" class="cm-auth-tab" data-login-role="admin">Ops Admin</button>
+        <button type="button" role="tab" aria-selected="false" class="cm-auth-tab" data-login-role="admin">Admin</button>
       </div>
 
       <div id="authFeedbackError" class="cm-alert-error" role="alert" aria-live="polite" hidden></div>
@@ -516,6 +514,16 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
           </button>
           <p id="demoOneClickDesc" class="cm-demo-instant-desc">Experience meal subscriptions, menus, QR passes and meal history.</p>
+        </div>
+
+        <div class="cm-demo-all-wrap">
+          <span class="cm-demo-all-label">Jump to any portal demo:</span>
+          <div class="cm-demo-all-grid">
+            <button type="button" class="cm-demo-quick-btn" data-demo-quick-role="student">Student</button>
+            <button type="button" class="cm-demo-quick-btn" data-demo-quick-role="restaurant">Restaurant</button>
+            <button type="button" class="cm-demo-quick-btn" data-demo-quick-role="rider">Rider</button>
+            <button type="button" class="cm-demo-quick-btn" data-demo-quick-role="admin">Admin &amp; Super</button>
+          </div>
         </div>
 
         <details id="demoAccordion" class="cm-demo-accordion">

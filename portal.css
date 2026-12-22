@@ -2717,6 +2717,50 @@ body.cm-drawer-open { overflow: hidden; }
   text-align: center;
 }
 
+.cm-demo-all-wrap {
+  margin: 10px 0 8px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(252, 128, 25, 0.24);
+}
+
+.cm-demo-all-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: #737373;
+  margin-bottom: 7px;
+  text-align: center;
+}
+
+.cm-demo-all-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.cm-demo-quick-btn {
+  border: 1px solid #EFEAE4;
+  background: #FFFFFF;
+  color: #171717;
+  border-radius: 9px;
+  padding: 7px 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.cm-demo-quick-btn:hover:not(:disabled) {
+  border-color: #FC8019;
+  background: #FFF0E5;
+  color: #C25900;
+}
+
+.cm-demo-quick-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .cm-demo-badge {
   display: inline-flex;
   align-items: center;

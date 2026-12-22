@@ -73,10 +73,10 @@ const ROLE_CONFIG: Record<
     canRegister: true,
   },
   admin: {
-    badge: 'Operations Admin',
-    loginTitle: 'Operations Admin Sign In',
-    loginSubtitle: 'Manage campus pickup gates, meal slots, and Swiggy MCP onboarding.',
-    registerTitle: 'Operations Admin',
+    badge: 'Admin & Super Admin',
+    loginTitle: 'Admin & Super Admin Sign In',
+    loginSubtitle: 'Manage campus operations, pickup gates, Swiggy MCP, and platform-wide controls.',
+    registerTitle: 'Admin Portal',
     registerSubtitle: 'Admin accounts are provisioned by Campus Operations.',
     recoverTitle: 'Reset Admin Password',
     recoverSubtitle: 'Enter your admin email or username to recover access.',
@@ -183,8 +183,8 @@ const DEMO_ROLE_COPY: Record<PortalRole, { btn: string; desc: string }> = {
     desc: 'Experience delivery batches, route management and QR handovers.',
   },
   admin: {
-    btn: 'Explore Admin Demo',
-    desc: 'Monitor students, restaurants, riders, batches and campus operations.',
+    btn: 'Explore Admin & Super Admin Demo',
+    desc: 'Monitor students, restaurants, riders, batches, analytics and platform-wide Super Admin controls.',
   },
 };
 
@@ -624,17 +624,18 @@ async function loadDemoAccounts(): Promise<void> {
   }
 }
 
-demoOneClickBtn?.addEventListener('click', async () => {
+async function runOneClickDemo(role: PortalRole, triggerBtn?: HTMLButtonElement | null): Promise<void> {
   clearFeedback();
   const origLabel = demoOneClickLabel?.textContent || 'Explore Demo';
   if (demoOneClickBtn) demoOneClickBtn.disabled = true;
-  if (demoOneClickLabel) demoOneClickLabel.textContent = 'Signing into Demo…';
+  if (triggerBtn && triggerBtn !== demoOneClickBtn) triggerBtn.disabled = true;
+  if (demoOneClickLabel) demoOneClickLabel.textContent = `Signing into ${role === 'admin' ? 'Admin' : role} Demo…`;
 
   try {
     const res = await fetch('/api/auth/demo-login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ role: selectedRole }),
+      body: JSON.stringify({ role }),
     });
     const data = (await res.json().catch(() => ({}))) as { error?: string; user?: { role: PortalRole } };
     if (!res.ok || !data.user) {
@@ -647,8 +648,19 @@ demoOneClickBtn?.addEventListener('click', async () => {
     showError('Unable to reach authentication server for demo login.');
   } finally {
     if (demoOneClickBtn) demoOneClickBtn.disabled = false;
+    if (triggerBtn && triggerBtn !== demoOneClickBtn) triggerBtn.disabled = false;
     if (demoOneClickLabel) demoOneClickLabel.textContent = origLabel;
   }
+}
+
+demoOneClickBtn?.addEventListener('click', () => void runOneClickDemo(selectedRole, demoOneClickBtn));
+
+document.querySelectorAll<HTMLButtonElement>('[data-demo-quick-role]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const role = btn.dataset.demoQuickRole as PortalRole | undefined;
+    if (!role) return;
+    void runOneClickDemo(role, btn);
+  });
 });
 
 demoGrid?.addEventListener('click', (e) => {
