@@ -125,6 +125,35 @@ button, input { font: inherit; }
   color: var(--ed-charcoal);
   white-space: nowrap;
 }
+.cm-brand-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+}
+.cm-brand-wordmark {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.08;
+}
+.cm-brand-wordmark strong {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: #171717;
+}
+.cm-brand-wordmark strong span {
+  color: #FC8019;
+}
+.cm-brand-wordmark small {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #737373;
+  letter-spacing: 0.01em;
+  margin-top: 2px;
+}
 .cm-brand-mark {
   width: 34px;
   height: 34px;
