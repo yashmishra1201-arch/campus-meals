@@ -14,6 +14,7 @@
     "test:financial": "tsc -p tsconfig.server.json && node dist-server/server/test-financial-model.js",
     "test:pickup": "tsc -p tsconfig.server.json && node dist-server/server/test-pickup-sync.js",
     "test:qr": "tsc -p tsconfig.server.json && node dist-server/server/test-qr-handover.js",
+    "test:menu": "tsc -p tsconfig.server.json && node dist-server/server/test-menu-resilience.js",
     "sa:sync": "tsc -p tsconfig.server.json && node dist-server/server/sync-super-admin.js"
   },
   "devDependencies": {

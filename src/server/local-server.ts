@@ -295,8 +295,26 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     // ---- Public APIs ----
     if (method === 'GET' && p === '/api/public/menu') {
       if (isPostgresEnabled()) {
-        sendJson(res, 200, await publicRepository.getPublicMenu());
-        return;
+        try {
+          const timeoutPromise = new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error('MENU_TIMEOUT')), 8_000)
+          );
+          const pgMenu = await Promise.race([publicRepository.getPublicMenu(), timeoutPromise]);
+          sendJson(res, 200, {
+            ...pgMenu,
+            source: 'postgres',
+            fetchedAt: new Date().toISOString(),
+          });
+          return;
+        } catch (err) {
+          const msg = (err as Error).message || 'Database error';
+          console.error('[GET /api/public/menu] upstream error:', msg.split('\n')[0].slice(0, 140));
+          sendJson(res, 503, {
+            error: 'Menu service is temporarily unavailable. Please try again shortly.',
+            code: msg === 'MENU_TIMEOUT' ? 'MENU_TIMEOUT' : 'MENU_UNAVAILABLE',
+          });
+          return;
+        }
       }
       const ops = loadPortalOps();
       const db = loadDb();
@@ -306,7 +324,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
           name: it.name,
           description: it.description || 'Approved Swiggy Partner dish',
           isVeg: it.isVeg !== false,
-          priceInr: it.campusPriceInr ?? it.priceInr ?? 129,
+          priceInr: it.campusPriceInr ?? it.priceInr ?? 149,
           slotId: 'SLOT-2200',
           restaurantId: rec.partnerId,
           restaurantName: db.partners.find((pt) => pt.partnerId === rec.partnerId)?.restaurantName || 'Campus Partner',
@@ -314,6 +332,8 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
       );
       const jsonPricing = getActiveJsonPricingConfig();
       sendJson(res, 200, {
+        source: 'json',
+        fetchedAt: new Date().toISOString(),
         menu: [...ops.menu, ...publishedPartnerDishes],
         pickupPoints: ops.pickupPoints.filter((pp) => pp.active),
         mealSlots: ops.mealSlots.filter((ms) => ms.active),

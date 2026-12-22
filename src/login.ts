@@ -6,10 +6,14 @@ type PortalRole = 'student' | 'restaurant' | 'rider' | 'admin';
 type AuthMode = 'login' | 'register' | 'recover';
 
 interface DemoAccount {
+  id: string;
   role: PortalRole;
+  name: string;
+  username: string;
   label: string;
   identifier: string;
   password: string;
+  campusZone?: string;
   description: string;
 }
 
@@ -95,6 +99,7 @@ function detectInitialRoleFromPath(): PortalRole | null {
 let selectedRole: PortalRole = detectInitialRoleFromPath() ?? 'student';
 let authMode: AuthMode = 'login';
 let recoverStage: 'request' | 'reset' = 'request';
+let demoModeEnabled = false;
 let demoAccounts: DemoAccount[] = [];
 let lastFocusedEl: HTMLElement | null = null;
 
@@ -157,8 +162,9 @@ const recoverSubmitBtn = document.getElementById('recoverSubmitBtn') as HTMLButt
 
 // Demo accounts
 const demoSection = document.getElementById('demoAccessSection') as HTMLElement | null;
+const demoAccordion = document.getElementById('demoAccordion') as HTMLDetailsElement | null;
+const demoSectionTitle = document.getElementById('demoSectionTitle') as HTMLElement | null;
 const demoGrid = document.getElementById('demoButtonsGrid') as HTMLElement | null;
-const quickDemoBtn = document.getElementById('quickDemoBtn') as HTMLButtonElement | null;
 
 function clearFeedback(): void {
   if (errBox) {
@@ -243,6 +249,7 @@ function syncModalUi(): void {
       recoverSubmitBtn.textContent = recoverStage === 'reset' ? 'Update Password' : 'Send Recovery Code';
     }
   }
+  renderDemoAccountsForRole();
 }
 
 function openAuthModal(role: PortalRole, mode: AuthMode = 'login'): void {
@@ -532,48 +539,84 @@ recoverForm?.addEventListener('submit', async (e) => {
   });
 });
 
+function escDemo(s: string): string {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function renderDemoAccountsForRole(): void {
+  if (!demoSection || !demoGrid) return;
+  if (!demoModeEnabled || authMode !== 'login') {
+    demoSection.hidden = true;
+    return;
+  }
+  const roleAccounts = demoAccounts.filter((a) => a.role === selectedRole);
+  if (roleAccounts.length === 0) {
+    demoSection.hidden = true;
+    return;
+  }
+  demoSection.hidden = false;
+  if (demoSectionTitle) {
+    demoSectionTitle.textContent =
+      selectedRole === 'student'
+        ? 'Try a Demo Student Account'
+        : selectedRole === 'rider'
+          ? 'Try a Demo Rider Account'
+          : selectedRole === 'restaurant'
+            ? 'Try a Demo Restaurant Account'
+            : 'Try a Demo Operations Admin Account';
+  }
+  demoGrid.innerHTML = roleAccounts
+    .map(
+      (acc) => `<article class="cm-demo-card">
+        <div class="cm-demo-card-top">
+          <strong>${escDemo(acc.name)}</strong>
+          <span class="cm-demo-card-id">${escDemo(acc.id)}</span>
+        </div>
+        <div class="cm-demo-creds">
+          <span>User: <code>${escDemo(acc.username)}</code></span>
+          <span>Pass: <code>${escDemo(acc.password)}</code></span>
+        </div>
+        <button type="button" class="cm-demo-use-btn" data-demo-id="${escDemo(acc.id)}">Use Demo Account</button>
+      </article>`
+    )
+    .join('');
+}
+
 // Demo Accounts loader
 async function loadDemoAccounts(): Promise<void> {
   try {
     const res = await fetch('/api/auth/demo-accounts');
     if (!res.ok) return;
     const data = (await res.json()) as { enabled?: boolean; accounts?: DemoAccount[] };
-    if (!data.enabled || !Array.isArray(data.accounts) || data.accounts.length === 0) return;
-
-    demoAccounts = data.accounts;
-    if (demoSection) demoSection.hidden = false;
-    if (demoGrid) {
-      demoGrid.innerHTML = demoAccounts
-        .map(
-          (acc) => `<button type="button" class="cm-demo-btn" data-demo-role="${acc.role}">
-            <strong>${acc.role === 'admin' ? 'Ops Admin' : acc.role[0].toUpperCase() + acc.role.slice(1)}</strong>
-            <small>Fill ${acc.role === 'admin' ? 'Admin' : acc.role[0].toUpperCase() + acc.role.slice(1)}</small>
-          </button>`
-        )
-        .join('');
+    if (!data.enabled || !Array.isArray(data.accounts) || data.accounts.length === 0) {
+      demoModeEnabled = false;
+      demoAccounts = [];
+      renderDemoAccountsForRole();
+      return;
     }
+    demoModeEnabled = true;
+    demoAccounts = data.accounts;
+    if (demoAccordion && selectedRole === 'student') {
+      demoAccordion.open = false;
+    }
+    renderDemoAccountsForRole();
   } catch {
-    // Demo section remains hidden if unavailable
+    demoModeEnabled = false;
+    renderDemoAccountsForRole();
   }
 }
 
 demoGrid?.addEventListener('click', (e) => {
-  const btn = (e.target as HTMLElement | null)?.closest('[data-demo-role]') as HTMLElement | null;
-  if (!btn?.dataset.demoRole) return;
-  const acc = demoAccounts.find((a) => a.role === btn.dataset.demoRole);
+  const btn = (e.target as HTMLElement | null)?.closest('[data-demo-id]') as HTMLElement | null;
+  if (!btn?.dataset.demoId) return;
+  const acc = demoAccounts.find((a) => a.id === btn.dataset.demoId && a.role === selectedRole);
   if (!acc) return;
-  selectedRole = acc.role;
   authMode = 'login';
   clearFeedback();
-  window.history.replaceState(null, '', `/login/${acc.role}`);
-  syncModalUi();
-  if (loginIdInput) loginIdInput.value = acc.identifier;
+  if (loginIdInput) loginIdInput.value = acc.username;
   if (loginPassInput) loginPassInput.value = acc.password;
-  if (quickDemoBtn) quickDemoBtn.hidden = false;
-});
-
-quickDemoBtn?.addEventListener('click', async () => {
-  await submitLogin();
+  showSuccess(`Loaded ${acc.name} (${acc.id}) credentials. Click Sign In to continue.`);
+  loginSubmitBtn?.focus();
 });
 
 // Auto-open modal if navigated directly to /login/<role>

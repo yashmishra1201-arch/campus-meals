@@ -16,6 +16,8 @@ interface PublicMenuItem {
 }
 
 interface PublicMenuResponse {
+  source?: 'postgres' | 'json';
+  fetchedAt?: string;
   menu: PublicMenuItem[];
   pickupPoints: Array<{ id: string; name: string; zone: string; batchCode: string }>;
   plans: Array<{
@@ -36,8 +38,43 @@ interface PublicMenuResponse {
   };
 }
 
+const MENU_CACHE_KEY = 'cm_public_menu_cache_v1';
 let cachedData: PublicMenuResponse | null = null;
 let activeMenuFilter: 'all' | 'veg' | 'nonveg' = 'all';
+
+function setMenuBadge(label: string, tone: 'live' | 'demo' | 'cached' | 'error'): void {
+  const badge = document.getElementById('publicMenuBadge');
+  if (!badge) return;
+  badge.textContent = label;
+  badge.className =
+    tone === 'live'
+      ? 'cm-pill cm-pill-green'
+      : tone === 'demo'
+        ? 'cm-pill cm-pill-orange'
+        : 'cm-pill cm-pill-muted';
+}
+
+function readCachedMenu(): PublicMenuResponse | null {
+  if (cachedData) return cachedData;
+  try {
+    const raw = sessionStorage.getItem(MENU_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as PublicMenuResponse;
+    if (Array.isArray(parsed?.menu)) return parsed;
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function writeCachedMenu(data: PublicMenuResponse): void {
+  cachedData = data;
+  try {
+    sessionStorage.setItem(MENU_CACHE_KEY, JSON.stringify(data));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 function fallbackDishImage(isVeg: boolean, index: number): string {
   if (!isVeg) return '/assets/meal-roll.jpg';
@@ -183,42 +220,68 @@ function initMenuFilters(): void {
   });
 }
 
+function renderMenuPreview(preview: HTMLElement, data: PublicMenuResponse, isStaleNotice = false): void {
+  const staleHtml = isStaleNotice
+    ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;margin-bottom:6px;border-radius:8px;background:#FFF5EB;font-size:11.5px;color:#C84B00">
+         <span>Refresh failed — showing last loaded menu.</span>
+         <button type="button" id="publicMenuRetryBtn" class="ed-btn ed-btn-outline ed-btn-sm" style="min-height:26px;padding:2px 10px;font-size:11px">Retry</button>
+       </div>`
+    : '';
+  if (data.menu.length === 0) {
+    preview.innerHTML = `${staleHtml}<p style="margin:0;color:var(--ed-muted);font-size:13px">No dishes published yet for tonight’s batch. Sign in to view upcoming slots.</p>`;
+    return;
+  }
+  preview.innerHTML =
+    staleHtml +
+    data.menu
+      .slice(0, 3)
+      .map(
+        (m) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid rgba(40,44,63,0.08)">
+          <div style="min-width:0">
+            <div style="display:flex;align-items:center;gap:6px">
+              ${vegBadge(m.isVeg, false)}
+              <strong style="font-size:13px">${escHtml(m.name)}</strong>
+            </div>
+            <div style="font-size:11.5px;color:var(--ed-muted)">${escHtml(m.restaurantName)}</div>
+          </div>
+          <strong style="font-size:13px;white-space:nowrap">₹${m.priceInr}</strong>
+        </div>`
+      )
+      .join('');
+  const retryBtn = document.getElementById('publicMenuRetryBtn');
+  retryBtn?.addEventListener('click', () => {
+    setMenuBadge('Retrying…', 'cached');
+    void loadPublicHome();
+  });
+}
+
 async function loadPublicHome(): Promise<void> {
   const preview = document.getElementById('publicMenuPreview');
   const liveGrid = document.getElementById('liveCampusMenuGrid');
   const plansGrid = document.getElementById('publicPlansGrid');
   const ppGrid = document.getElementById('publicPickupGrid');
 
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 10_000);
+
   try {
-    const res = await fetch('/api/public/menu', { cache: 'no-store' });
-    if (!res.ok) throw new Error(`Menu service returned HTTP ${res.status}`);
+    const res = await fetch('/api/public/menu', { cache: 'no-store', signal: controller.signal });
+    if (!res.ok) throw new Error('Menu service unavailable');
     const data = (await res.json()) as PublicMenuResponse;
-    cachedData = data;
+    writeCachedMenu(data);
+
+    if (data.source === 'postgres') {
+      setMenuBadge('Live Menu', 'live');
+    } else {
+      setMenuBadge('Demo Menu', 'demo');
+    }
 
     const stdMeal = data.pricing?.standardMealInr ?? 149;
     const eggAddon = data.pricing?.addons?.egg ?? 20;
     const chickenAddon = data.pricing?.addons?.chicken ?? 40;
 
     if (preview) {
-      if (data.menu.length === 0) {
-        preview.innerHTML = `<p style="margin:0;color:var(--ed-muted);font-size:13px">No dishes published yet for tonight’s batch. Sign in to view upcoming slots.</p>`;
-      } else {
-        preview.innerHTML = data.menu
-          .slice(0, 3)
-          .map(
-            (m) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid rgba(40,44,63,0.08)">
-              <div style="min-width:0">
-                <div style="display:flex;align-items:center;gap:6px">
-                  ${vegBadge(m.isVeg, false)}
-                  <strong style="font-size:13px">${escHtml(m.name)}</strong>
-                </div>
-                <div style="font-size:11.5px;color:var(--ed-muted)">${escHtml(m.restaurantName)}</div>
-              </div>
-              <strong style="font-size:13px;white-space:nowrap">₹${m.priceInr}</strong>
-            </div>`
-          )
-          .join('');
-      }
+      renderMenuPreview(preview, data, false);
     }
 
     renderMenuGrid(data);
@@ -287,20 +350,32 @@ async function loadPublicHome(): Promise<void> {
           .join('');
       }
     }
-  } catch (err) {
-    const msg = (err as Error).message || 'Live menu service is temporarily unavailable.';
+  } catch {
+    const prior = readCachedMenu();
+    if (prior) {
+      setMenuBadge('Cached Menu', 'cached');
+      if (preview) renderMenuPreview(preview, prior, true);
+      renderMenuGrid(prior);
+      return;
+    }
+
+    setMenuBadge('Unavailable', 'error');
+    const friendlyMsg = 'Unable to load the live menu right now. Please try again.';
     if (preview) {
-      renderErrorState(preview, `Live menu preview is temporarily unavailable (${msg}).`, () => {
+      renderErrorState(preview, friendlyMsg, () => {
+        setMenuBadge('Retrying…', 'cached');
         preview.innerHTML = `<p style="margin:0;color:var(--ed-muted);font-size:13px">Refreshing published Campus Meals menu…</p>`;
         void loadPublicHome();
       });
     }
     if (liveGrid) {
-      renderErrorState(liveGrid, `Unable to load today's published menu (${msg}).`, () => void loadPublicHome());
+      renderErrorState(liveGrid, friendlyMsg, () => void loadPublicHome());
     }
     if (ppGrid) {
       renderErrorState(ppGrid, 'Unable to load pickup gates right now.', () => void loadPublicHome());
     }
+  } finally {
+    window.clearTimeout(timer);
   }
 }
 
