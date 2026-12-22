@@ -78,7 +78,15 @@ body.cm-drawer-open { overflow: hidden; }
   justify-content: space-between;
   gap: clamp(8px, 1.5vw, 16px);
 }
-.cm-brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: clamp(15.5px, 2vw, 18px); color: var(--cm-ink); white-space: nowrap; }
+.cm-brand { display: inline-flex; align-items: center; gap: 11px; font-weight: 800; font-size: clamp(15.5px, 2vw, 18px); color: var(--cm-ink); white-space: nowrap; text-decoration: none; flex-shrink: 0; }
+.cm-brand-icon { width: 40px; height: 40px; border-radius: 10px; object-fit: contain; display: block; flex-shrink: 0; }
+.cm-brand-wordmark { display: flex; flex-direction: column; line-height: 1.08; }
+.cm-brand-wordmark strong { font-family: var(--cm-sans); font-size: 19px; font-weight: 800; letter-spacing: -0.025em; color: #171717; }
+.cm-brand-wordmark strong span { color: #FC8019; }
+.cm-brand-wordmark small { font-family: var(--cm-sans); font-size: 10.5px; font-weight: 600; color: #737373; letter-spacing: 0.01em; margin-top: 2px; }
+.cm-portal-sidebar .cm-brand-icon { width: 34px; height: 34px; border-radius: 9px; }
+.cm-portal-sidebar .cm-brand-wordmark strong { font-size: 16.5px; }
+.cm-portal-sidebar .cm-brand-wordmark small { font-size: 9.5px; }
 .cm-brand-mark {
   width: 36px; height: 36px; border-radius: 10px;
   background: linear-gradient(135deg, var(--cm-orange) 0%, var(--cm-orange-dark) 100%);
