@@ -752,11 +752,23 @@ async function switchView(view: SaView): Promise<void> {
 
 async function bootSuperAdmin(): Promise<void> {
   try {
-    const me = await saFetch<{ username: string; expiresAt: string }>('/api/super-admin/me');
+    const me = await saFetch<{ username: string; expiresAt: string; isDemo?: boolean }>('/api/super-admin/me');
     saState.username = me.username;
     saState.expiresAt = me.expiresAt;
     const pill = document.getElementById('saUserPill');
     if (pill) pill.textContent = `${me.username} · Super Admin`;
+    if (me.isDemo && pill?.parentElement && !document.getElementById('saDemoBadge')) {
+      const badge = document.createElement('span');
+      badge.id = 'saDemoBadge';
+      badge.className = 'sa-demo-badge';
+      badge.title = 'You are exploring a demonstration account. Changes may be reset.';
+      badge.textContent = 'DEMO MODE';
+      pill.parentElement.insertBefore(badge, pill);
+    }
+    if (sessionStorage.getItem('cm_demo_welcome') === '1') {
+      sessionStorage.removeItem('cm_demo_welcome');
+      window.setTimeout(() => toast('Welcome to Campus Meals Demo!'), 120);
+    }
     const sideName = document.getElementById('saSideName');
     const sideAvatar = document.getElementById('saSideAvatar');
     if (sideName) sideName.textContent = me.username;

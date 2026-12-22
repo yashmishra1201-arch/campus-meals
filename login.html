@@ -506,11 +506,22 @@
       </form>
 
       <!-- DEMO ACCOUNTS (shown only when server enables demo mode) -->
-      <section id="demoAccessSection" class="cm-demo-box" hidden aria-label="Demo Accounts">
+      <section id="demoAccessSection" class="cm-demo-box cm-demo-instant" hidden aria-label="Demo Accounts">
+        <div class="cm-demo-divider"><span>OR EXPLORE DEMO ACCOUNTS</span></div>
+        <p class="cm-demo-subtitle">Experience Campus Meals with instant demo access.</p>
+
+        <div class="cm-demo-hero-cta">
+          <button type="button" id="demoOneClickBtn" class="cm-demo-instant-btn">
+            <span id="demoOneClickLabel">Explore Student Demo</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </button>
+          <p id="demoOneClickDesc" class="cm-demo-instant-desc">Experience meal subscriptions, menus, QR passes and meal history.</p>
+        </div>
+
         <details id="demoAccordion" class="cm-demo-accordion">
           <summary class="cm-demo-summary">
-            <span id="demoSectionTitle">Try a Demo Student Account</span>
-            <span class="cm-demo-summary-hint">Expand</span>
+            <span id="demoSectionTitle">Or fill demo credentials manually</span>
+            <span class="cm-demo-summary-hint">Show</span>
           </summary>
           <div id="demoButtonsGrid" class="cm-demo-cards"></div>
         </details>

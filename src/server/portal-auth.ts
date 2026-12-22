@@ -489,6 +489,82 @@ export function getDemoAccountsConfig(): {
   };
 }
 
+export const DEMO_ACCOUNT_IDS = new Set([
+  'STU-101',
+  'STU-102',
+  'STU-103',
+  'RID-201',
+  'RID-202',
+  'KIT-301',
+  'KIT-302',
+  'ADM-401',
+]);
+
+export function isDemoPortalUser(userId: string): boolean {
+  return DEMO_ACCOUNT_IDS.has(userId) || userId.startsWith('DEMO-');
+}
+
+export function attemptPortalDemoLogin(
+  role: PortalRole,
+  req: http.IncomingMessage
+): {
+  ok: boolean;
+  status: number;
+  error?: string;
+  cookie?: string;
+  user?: Omit<PortalUserRecord, 'passwordHash'>;
+  isDemo?: boolean;
+} {
+  const cfg = getDemoAccountsConfig();
+  if (!cfg.enabled) {
+    return { ok: false, status: 403, error: 'Demo login is disabled in this environment.' };
+  }
+  if (!['student', 'restaurant', 'rider', 'admin'].includes(role)) {
+    return { ok: false, status: 400, error: 'Invalid portal role for demo login.' };
+  }
+
+  const users = loadPortalUsers();
+  const user =
+    users.find((u) => u.role === role && u.status === 'active' && isDemoPortalUser(u.id)) ||
+    users.find((u) => u.role === role && u.status === 'active');
+
+  if (!user) {
+    return { ok: false, status: 404, error: `No active demo account available for "${role}".` };
+  }
+
+  const ip = getClientIp(req);
+  const now = Date.now();
+  const rawToken = crypto.randomBytes(32).toString('hex');
+  const sessions = loadSessions();
+  sessions.push({
+    tokenHash: hashToken(rawToken),
+    userId: user.id,
+    role: user.role,
+    createdAt: new Date().toISOString(),
+    expiresAt: now + SESSION_TTL_MS,
+    ip,
+  });
+  saveSessions(sessions);
+
+  appendPortalAudit({
+    actor: user.email,
+    role: user.role,
+    action: 'PORTAL_DEMO_LOGIN_SUCCESS',
+    outcome: 'success',
+    ip,
+    detail: `1-click demo sign-in to ${user.role} portal.`,
+  });
+
+  const { passwordHash: _omit, ...safeUser } = user;
+  return {
+    ok: true,
+    status: 200,
+    cookie: buildPortalCookie(rawToken, req, Math.floor(SESSION_TTL_MS / 1000)),
+    user: safeUser,
+    isDemo: true,
+  };
+}
+
 export function logoutPortalUser(req: http.IncomingMessage): string {
   const cookies = parseCookies(req);
   const rawToken = cookies[PORTAL_COOKIE_NAME];

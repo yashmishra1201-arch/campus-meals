@@ -44,6 +44,7 @@ import {
 import { buildRateLimitKey, isRateLimited, recordFailedAttempt, resetRateLimit } from './rate-limit.js';
 import {
   appendSecurityAudit,
+  attemptSuperAdminDemoLogin,
   attemptSuperAdminLogin,
   buildSessionCookie,
   getAuthenticatedSuperAdmin,
@@ -58,9 +59,11 @@ import {
   saveEnterpriseStore,
 } from './super-admin.js';
 import {
+  attemptPortalDemoLogin,
   attemptPortalLogin,
   getAuthenticatedPortalUser,
   getDemoAccountsConfig,
+  isDemoPortalUser,
   loadPortalUsers,
   logoutPortalUser,
   PORTAL_COOKIE_NAME,
@@ -401,6 +404,62 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
       return;
     }
 
+    if (method === 'POST' && p === '/api/auth/demo-login') {
+      const body = await readJsonBody(req);
+      const role = String(body.role || '') as PortalRole;
+      if (!['student', 'restaurant', 'rider', 'admin'].includes(role)) {
+        sendJson(res, 400, { error: 'Invalid portal role for demo login.' });
+        return;
+      }
+      const demoCfg = getDemoAccountsConfig();
+      if (!demoCfg.enabled) {
+        sendJson(res, 403, { error: 'Demo login is disabled in this environment.' });
+        return;
+      }
+      if (isPostgresEnabled()) {
+        const defaultId =
+          role === 'student'
+            ? 'aarav.m@campus.edu'
+            : role === 'restaurant'
+              ? 'lakshmi@kitchen01.in'
+              : role === 'rider'
+                ? 'imran.rider@campusmeals.in'
+                : 'naina.ops@campusmeals.in';
+        const u = await authRepository.findUserByIdentifier(defaultId);
+        if (!u || u.status !== 'active' || u.role !== role) {
+          sendJson(res, 404, { error: `No active demo account available for "${role}".` });
+          return;
+        }
+        const token = await authRepository.createSession({
+          userId: u.id,
+          role: u.role,
+          ip: getClientIp(req),
+          ttlMs: 8 * 60 * 60 * 1000,
+        });
+        await recordAudit(req, u.email, 'PORTAL_DEMO_LOGIN_SUCCESS', 'success', `1-click demo sign-in to ${u.role} portal.`);
+        const { passwordHash: _omit, ...safeUser } = u;
+        sendJson(
+          res,
+          200,
+          { authenticated: true, isDemo: true, user: safeUser },
+          { 'Set-Cookie': buildPortalCookie(token, req, 8 * 60 * 60) }
+        );
+        return;
+      }
+      const result = attemptPortalDemoLogin(role, req);
+      if (!result.ok) {
+        sendJson(res, result.status, { error: result.error });
+        return;
+      }
+      sendJson(
+        res,
+        200,
+        { authenticated: true, isDemo: true, user: result.user },
+        result.cookie ? { 'Set-Cookie': result.cookie } : undefined
+      );
+      return;
+    }
+
     if (method === 'POST' && p === '/api/auth/login') {
       const body = await readJsonBody(req);
       const identifier = String(body.identifier || body.username || body.email || '');
@@ -526,7 +585,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
         sendJson(res, 401, { error: 'Not authenticated.' });
         return;
       }
-      sendJson(res, 200, { authenticated: true, user });
+      sendJson(res, 200, { authenticated: true, isDemo: isDemoPortalUser(user.id), user });
       return;
     }
 
@@ -1714,6 +1773,51 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
       return;
     }
 
+    if (method === 'POST' && p === '/api/super-admin/demo-login') {
+      const demoCfg = getDemoAccountsConfig();
+      if (!demoCfg.enabled) {
+        sendJson(res, 403, { error: 'Super Admin demo login is disabled in this environment.' });
+        return;
+      }
+      if (isPostgresEnabled()) {
+        const ip = getClientIp(req);
+        let sa = await authRepository.ensureSuperAdminSeeded();
+        if (!sa) {
+          sa = await authRepository.findUserByIdentifier('sa-demo');
+        }
+        if (!sa) {
+          sendJson(res, 503, { error: 'Super Admin demo account is unavailable.' });
+          return;
+        }
+        const token = await authRepository.createSession({
+          userId: sa.id,
+          role: 'super_admin',
+          ip,
+          ttlMs: 8 * 60 * 60 * 1000,
+        });
+        await recordAudit(req, sa.username, 'SUPER_ADMIN_DEMO_LOGIN', 'success', '1-click Super Admin demo sign-in.');
+        sendJson(
+          res,
+          200,
+          { authenticated: true, isDemo: true, username: sa.username, role: 'super_admin' },
+          { 'Set-Cookie': buildSessionCookie(token, req, 8 * 60 * 60) }
+        );
+        return;
+      }
+      const result = attemptSuperAdminDemoLogin(req);
+      if (!result.ok) {
+        sendJson(res, result.status, { error: result.error });
+        return;
+      }
+      sendJson(
+        res,
+        200,
+        { authenticated: true, isDemo: true, username: result.username, role: 'super_admin' },
+        result.cookie ? { 'Set-Cookie': result.cookie } : undefined
+      );
+      return;
+    }
+
     if (method === 'POST' && p === '/api/super-admin/logout') {
       if (isPostgresEnabled()) {
         const token = parseCookies(req)[SA_COOKIE_NAME];
@@ -1735,8 +1839,10 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
       const ip = getClientIp(req);
 
       if (method === 'GET' && p === '/api/super-admin/me') {
+        const sess = auth.session as { expiresAt: number; isDemo?: boolean };
         sendJson(res, 200, {
           authenticated: true,
+          isDemo: Boolean(sess.isDemo || auth.account.username === 'sa-demo'),
           username: auth.account.username,
           role: 'super_admin',
           lastLoginAt: auth.account.lastLoginAt || null,

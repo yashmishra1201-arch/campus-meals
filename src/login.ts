@@ -165,6 +165,28 @@ const demoSection = document.getElementById('demoAccessSection') as HTMLElement 
 const demoAccordion = document.getElementById('demoAccordion') as HTMLDetailsElement | null;
 const demoSectionTitle = document.getElementById('demoSectionTitle') as HTMLElement | null;
 const demoGrid = document.getElementById('demoButtonsGrid') as HTMLElement | null;
+const demoOneClickBtn = document.getElementById('demoOneClickBtn') as HTMLButtonElement | null;
+const demoOneClickLabel = document.getElementById('demoOneClickLabel') as HTMLElement | null;
+const demoOneClickDesc = document.getElementById('demoOneClickDesc') as HTMLElement | null;
+
+const DEMO_ROLE_COPY: Record<PortalRole, { btn: string; desc: string }> = {
+  student: {
+    btn: 'Explore Student Demo',
+    desc: 'Experience meal subscriptions, menus, QR passes and meal history.',
+  },
+  restaurant: {
+    btn: 'Explore Restaurant Demo',
+    desc: 'Explore kitchen operations, consolidated manifests, menus and batch management.',
+  },
+  rider: {
+    btn: 'Explore Rider Demo',
+    desc: 'Experience delivery batches, route management and QR handovers.',
+  },
+  admin: {
+    btn: 'Explore Admin Demo',
+    desc: 'Monitor students, restaurants, riders, batches and campus operations.',
+  },
+};
 
 function clearFeedback(): void {
   if (errBox) {
@@ -555,15 +577,11 @@ function renderDemoAccountsForRole(): void {
     return;
   }
   demoSection.hidden = false;
+  const roleCopy = DEMO_ROLE_COPY[selectedRole];
+  if (demoOneClickLabel) demoOneClickLabel.textContent = roleCopy.btn;
+  if (demoOneClickDesc) demoOneClickDesc.textContent = roleCopy.desc;
   if (demoSectionTitle) {
-    demoSectionTitle.textContent =
-      selectedRole === 'student'
-        ? 'Try a Demo Student Account'
-        : selectedRole === 'rider'
-          ? 'Try a Demo Rider Account'
-          : selectedRole === 'restaurant'
-            ? 'Try a Demo Restaurant Account'
-            : 'Try a Demo Operations Admin Account';
+    demoSectionTitle.textContent = 'Or fill demo credentials manually';
   }
   demoGrid.innerHTML = roleAccounts
     .map(
@@ -605,6 +623,33 @@ async function loadDemoAccounts(): Promise<void> {
     renderDemoAccountsForRole();
   }
 }
+
+demoOneClickBtn?.addEventListener('click', async () => {
+  clearFeedback();
+  const origLabel = demoOneClickLabel?.textContent || 'Explore Demo';
+  if (demoOneClickBtn) demoOneClickBtn.disabled = true;
+  if (demoOneClickLabel) demoOneClickLabel.textContent = 'Signing into Demo…';
+
+  try {
+    const res = await fetch('/api/auth/demo-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role: selectedRole }),
+    });
+    const data = (await res.json().catch(() => ({}))) as { error?: string; user?: { role: PortalRole } };
+    if (!res.ok || !data.user) {
+      showError(data.error || 'Unable to start demo session.');
+      return;
+    }
+    sessionStorage.setItem('cm_demo_welcome', '1');
+    window.location.href = `/${data.user.role}`;
+  } catch {
+    showError('Unable to reach authentication server for demo login.');
+  } finally {
+    if (demoOneClickBtn) demoOneClickBtn.disabled = false;
+    if (demoOneClickLabel) demoOneClickLabel.textContent = origLabel;
+  }
+});
 
 demoGrid?.addEventListener('click', (e) => {
   const btn = (e.target as HTMLElement | null)?.closest('[data-demo-id]') as HTMLElement | null;

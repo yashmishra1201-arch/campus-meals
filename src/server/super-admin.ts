@@ -28,6 +28,7 @@ export interface SuperAdminSession {
   createdAt: string;
   expiresAt: number;
   ip: string;
+  isDemo?: boolean;
 }
 
 export interface SecurityAuditEntry {
@@ -369,6 +370,67 @@ export function attemptSuperAdminLogin(
     status: 200,
     cookie: buildSessionCookie(rawToken, req, Math.floor(SESSION_TTL_MS / 1000)),
     username: account.username,
+  };
+}
+
+export function attemptSuperAdminDemoLogin(req: http.IncomingMessage): {
+  ok: boolean;
+  status: number;
+  error?: string;
+  cookie?: string;
+  username?: string;
+  isDemo?: boolean;
+} {
+  const explicit = process.env.ENABLE_DEMO_ACCOUNTS?.trim().toLowerCase();
+  const enabled = explicit === 'false' ? false : process.env.NODE_ENV !== 'production' || explicit === 'true' || Boolean(process.env.VERCEL);
+  if (!enabled) {
+    return { ok: false, status: 403, error: 'Super Admin demo login is disabled in this environment.' };
+  }
+
+  let account = loadOrBootstrapSuperAdmin();
+  const now = Date.now();
+  const isoNow = new Date().toISOString();
+  if (!account) {
+    account = {
+      username: 'sa-demo',
+      passwordHash: hashPassword(crypto.randomBytes(24).toString('hex')),
+      createdAt: isoNow,
+      updatedAt: isoNow,
+    };
+    saveSuperAdminAccount(account);
+  }
+
+  const ip = getClientIp(req);
+  const rawToken = crypto.randomBytes(32).toString('hex');
+  const sessions = loadSessions();
+  sessions.push({
+    tokenHash: hashToken(rawToken),
+    username: account.username,
+    role: 'super_admin',
+    createdAt: isoNow,
+    expiresAt: now + SESSION_TTL_MS,
+    ip,
+    isDemo: true,
+  });
+  saveSessions(sessions);
+
+  account.lastLoginAt = isoNow;
+  saveSuperAdminAccount(account);
+
+  appendSecurityAudit({
+    actor: account.username,
+    action: 'SUPER_ADMIN_DEMO_LOGIN',
+    outcome: 'success',
+    ip,
+    detail: '1-click Super Admin demo sign-in.',
+  });
+
+  return {
+    ok: true,
+    status: 200,
+    cookie: buildSessionCookie(rawToken, req, Math.floor(SESSION_TTL_MS / 1000)),
+    username: account.username,
+    isDemo: true,
   };
 }
 

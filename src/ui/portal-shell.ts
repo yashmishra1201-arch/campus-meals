@@ -2,6 +2,7 @@ import { animate } from 'motion';
 import { prefersReducedMotion } from '../visual/gpu-fallback.js';
 import { setAriaExpanded } from './a11y.js';
 import { iconHtml, Menu, mountIcons } from './icons.js';
+import { showToast } from './view-states.js';
 
 export interface PortalShellOptions {
   sidebarSelector?: string;
@@ -140,6 +141,37 @@ export function initPortalShell(options: PortalShellOptions): PortalShellHandle 
 
   // Hydrate any data-cm-icon placeholders in the portal shell
   mountIcons(document);
+
+  // Check demo session & show DEMO MODE badge + welcome toast
+  void fetch('/api/auth/me')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((me: { isDemo?: boolean } | null) => {
+      if (me?.isDemo && topbar && !document.getElementById('cmDemoBadge')) {
+        const badge = document.createElement('span');
+        badge.id = 'cmDemoBadge';
+        badge.className = 'cm-demo-badge';
+        badge.title = 'You are exploring a demonstration account. Changes may be reset.';
+        badge.textContent = 'DEMO MODE';
+        const rightGroup = topbar.lastElementChild;
+        if (rightGroup && rightGroup !== topbar.firstElementChild) {
+          if (rightGroup.tagName === 'DIV') {
+            rightGroup.prepend(badge);
+          } else {
+            topbar.insertBefore(badge, rightGroup);
+          }
+        } else {
+          topbar.appendChild(badge);
+        }
+      }
+      if (sessionStorage.getItem('cm_demo_welcome') === '1') {
+        sessionStorage.removeItem('cm_demo_welcome');
+        const toastEl = document.querySelector<HTMLElement>('.cm-toast');
+        showToast(toastEl, 'Welcome to Campus Meals Demo!', 'success');
+      }
+    })
+    .catch(() => {
+      // ignore
+    });
 
   return {
     setActiveTab,

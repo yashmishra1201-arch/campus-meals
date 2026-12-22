@@ -62,4 +62,45 @@ loginForm?.addEventListener('submit', async (event) => {
   }
 });
 
+const saDemoSection = document.getElementById('saDemoSection') as HTMLElement | null;
+const saDemoBtn = document.getElementById('saDemoBtn') as HTMLButtonElement | null;
+
+async function checkSaDemoEnabled(): Promise<void> {
+  try {
+    const res = await fetch('/api/auth/demo-accounts');
+    if (!res.ok) return;
+    const data = (await res.json()) as { enabled?: boolean };
+    if (data.enabled && saDemoSection) saDemoSection.hidden = false;
+  } catch {
+    // keep hidden
+  }
+}
+
+saDemoBtn?.addEventListener('click', async () => {
+  showError('');
+  if (saDemoBtn) {
+    saDemoBtn.disabled = true;
+    saDemoBtn.textContent = 'Entering Super Admin Demo…';
+  }
+  try {
+    const res = await fetch('/api/super-admin/demo-login', { method: 'POST' });
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) {
+      showError(data.error || 'Super Admin demo login failed.');
+      return;
+    }
+    sessionStorage.setItem('cm_demo_welcome', '1');
+    window.location.href = '/super-admin';
+  } catch {
+    showError('Unable to reach Super Admin authentication server.');
+  } finally {
+    if (saDemoBtn) {
+      saDemoBtn.disabled = false;
+      saDemoBtn.textContent = 'Explore Super Admin Demo →';
+    }
+  }
+});
+
+void checkSaDemoEnabled();
+
 export {};
