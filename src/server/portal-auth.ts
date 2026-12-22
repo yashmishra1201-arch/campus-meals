@@ -96,6 +96,61 @@ export function loadPortalUsers(): PortalUserRecord[] {
       createdAt: now,
     },
     {
+      id: 'STU-102',
+      username: 'diya',
+      email: 'diya.nair@campus.edu',
+      name: 'Diya Nair',
+      role: 'student',
+      status: 'active',
+      campusZone: 'Saraswati Hostel',
+      passwordHash: hashPassword(studentPass),
+      createdAt: now,
+    },
+    {
+      id: 'STU-103',
+      username: 'kabir',
+      email: 'kabir.rao@campus.edu',
+      name: 'Kabir Rao',
+      role: 'student',
+      status: 'active',
+      campusZone: 'Yamuna Gate',
+      passwordHash: hashPassword(studentPass),
+      createdAt: now,
+    },
+    {
+      id: 'STU-104',
+      username: 'ananya',
+      email: 'ananya.sharma@campus.edu',
+      name: 'Ananya Sharma',
+      role: 'student',
+      status: 'active',
+      campusZone: 'Tagore Court',
+      passwordHash: hashPassword(studentPass),
+      createdAt: now,
+    },
+    {
+      id: 'STU-105',
+      username: 'rohan',
+      email: 'rohan.verma@campus.edu',
+      name: 'Rohan Verma',
+      role: 'student',
+      status: 'active',
+      campusZone: 'North Gate',
+      passwordHash: hashPassword(studentPass),
+      createdAt: now,
+    },
+    {
+      id: 'STU-106',
+      username: 'meera',
+      email: 'meera.iyer@campus.edu',
+      name: 'Meera Iyer',
+      role: 'student',
+      status: 'active',
+      campusZone: 'Ganga Block A',
+      passwordHash: hashPassword(studentPass),
+      createdAt: now,
+    },
+    {
       id: 'RID-201',
       username: 'rider',
       email: 'imran.rider@campusmeals.in',
@@ -303,43 +358,131 @@ export function attemptPortalLogin(
   };
 }
 
+export interface DemoAccountEntry {
+  id: string;
+  role: PortalRole;
+  name: string;
+  username: string;
+  label: string;
+  identifier: string;
+  password: string;
+  campusZone?: string;
+  description: string;
+}
+
 export function getDemoAccountsConfig(): {
   enabled: boolean;
-  accounts: Array<{ role: PortalRole; label: string; identifier: string; password: string; description: string }>;
+  accounts: DemoAccountEntry[];
 } {
   const enabled = process.env.NODE_ENV !== 'production' || process.env.ENABLE_DEMO_ACCOUNTS === 'true';
   if (!enabled) {
     return { enabled: false, accounts: [] };
   }
+  const studentPass = process.env.DEMO_STUDENT_PASSWORD || 'Student@123';
+  const riderPass = process.env.DEMO_RIDER_PASSWORD || 'Rider@123';
+  const restaurantPass = process.env.DEMO_RESTAURANT_PASSWORD || 'Kitchen@123';
+  const adminPass = process.env.DEMO_ADMIN_PASSWORD || 'Admin@123';
+
   return {
     enabled: true,
     accounts: [
       {
+        id: 'STU-101',
         role: 'student',
-        label: 'Student Demo Account',
-        identifier: 'aarav.m@campus.edu',
-        password: process.env.DEMO_STUDENT_PASSWORD || 'Student@123',
-        description: 'Subscriptions, 8 PM skip/swap, wallet & QR pass',
+        name: 'Aarav Mehta',
+        username: 'student',
+        label: 'Aarav Mehta (STU-101)',
+        identifier: 'student',
+        password: studentPass,
+        campusZone: 'Ganga Block A',
+        description: 'Monthly Campus Pass · Ganga Block A',
       },
       {
+        id: 'STU-102',
+        role: 'student',
+        name: 'Diya Nair',
+        username: 'diya',
+        label: 'Diya Nair (STU-102)',
+        identifier: 'diya',
+        password: studentPass,
+        campusZone: 'Saraswati Hostel',
+        description: '15-Day Campus Pass · Saraswati Hostel',
+      },
+      {
+        id: 'STU-103',
+        role: 'student',
+        name: 'Kabir Rao',
+        username: 'kabir',
+        label: 'Kabir Rao (STU-103)',
+        identifier: 'kabir',
+        password: studentPass,
+        campusZone: 'Yamuna Gate',
+        description: '5-Night Weekday Pass · Yamuna Gate',
+      },
+      {
+        id: 'STU-104',
+        role: 'student',
+        name: 'Ananya Sharma',
+        username: 'ananya',
+        label: 'Ananya Sharma (STU-104)',
+        identifier: 'ananya',
+        password: studentPass,
+        campusZone: 'Tagore Court',
+        description: 'Monthly Campus Pass · Tagore Court',
+      },
+      {
+        id: 'STU-105',
+        role: 'student',
+        name: 'Rohan Verma',
+        username: 'rohan',
+        label: 'Rohan Verma (STU-105)',
+        identifier: 'rohan',
+        password: studentPass,
+        campusZone: 'North Gate',
+        description: '15-Day Campus Pass · North Gate',
+      },
+      {
+        id: 'STU-106',
+        role: 'student',
+        name: 'Meera Iyer',
+        username: 'meera',
+        label: 'Meera Iyer (STU-106)',
+        identifier: 'meera',
+        password: studentPass,
+        campusZone: 'Ganga Block A',
+        description: 'Single-Night Trial · Ganga Block A',
+      },
+      {
+        id: 'RID-201',
         role: 'rider',
+        name: 'Imran Khan',
+        username: 'rider',
         label: 'Rider Demo Account',
-        identifier: 'imran.rider@campusmeals.in',
-        password: process.env.DEMO_RIDER_PASSWORD || 'Rider@123',
+        identifier: 'rider',
+        password: riderPass,
+        campusZone: 'North Loop',
         description: 'Campus batch route & backend QR handover scanner',
       },
       {
+        id: 'KIT-301',
         role: 'restaurant',
+        name: 'Lakshmi R. (Kitchen 01)',
+        username: 'restaurant',
         label: 'Restaurant Demo Account',
-        identifier: 'lakshmi@kitchen01.in',
-        password: process.env.DEMO_RESTAURANT_PASSWORD || 'Kitchen@123',
+        identifier: 'restaurant',
+        password: restaurantPass,
+        campusZone: 'Central Partner Kitchen 01',
         description: 'Consolidated prep counts, packing & dispatch',
       },
       {
+        id: 'ADM-401',
         role: 'admin',
+        name: 'Naina S.',
+        username: 'admin',
         label: 'Operations Admin Demo Account',
-        identifier: 'naina.ops@campusmeals.in',
-        password: process.env.DEMO_ADMIN_PASSWORD || 'Admin@123',
+        identifier: 'admin',
+        password: adminPass,
+        campusZone: 'Campus Control',
         description: 'Campus operations, pickup points & Swiggy MCP',
       },
     ],

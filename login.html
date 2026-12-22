@@ -433,14 +433,13 @@
 
       <!-- DEMO ACCOUNTS (shown only when server enables demo mode) -->
       <section id="demoAccessSection" class="cm-demo-box" hidden aria-label="Demo Accounts">
-        <div class="cm-demo-head">
-          <strong>DEMO ACCOUNTS</strong>
-          <span>One-click fill for live evaluation</span>
-        </div>
-        <div id="demoButtonsGrid" class="cm-demo-grid"></div>
-        <button type="button" id="quickDemoBtn" class="cm-btn cm-btn-outline cm-btn-sm" style="width:100%;margin-top:8px" hidden>
-          Sign In with Selected Demo Account
-        </button>
+        <details id="demoAccordion" class="cm-demo-accordion">
+          <summary class="cm-demo-summary">
+            <span id="demoSectionTitle">Try a Demo Student Account</span>
+            <span class="cm-demo-summary-hint">Expand</span>
+          </summary>
+          <div id="demoButtonsGrid" class="cm-demo-cards"></div>
+        </details>
       </section>
     </div>
   </div>

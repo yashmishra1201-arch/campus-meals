@@ -15,6 +15,7 @@ import {
   campusMenuItems,
   contactInquiries,
   deliveryBatches,
+  deliveryEvents,
   failedHandovers,
   mcpActivityLogs,
   mcpOauthClients,
@@ -26,6 +27,7 @@ import {
   orders,
   partnerApplications,
   pickupPoints,
+  qrPasses,
   restaurants,
   sessions,
   subscriptions,
@@ -295,6 +297,47 @@ export async function runJsonToPostgresImport(): Promise<{
         verifiedByRiderId?: string;
         riderId: string;
         amountInr: number;
+        addonType?: string;
+        addonPriceInr?: number;
+        pricingVersion?: number;
+        createdAt?: unknown;
+      }>;
+      qrPasses?: Array<{
+        passId: string;
+        orderId: string;
+        studentId: string;
+        tokenHash: string;
+        tokenCiphertext?: string | null;
+        tokenPrefix: string;
+        mealDate: unknown;
+        slotId: string;
+        batchId?: string | null;
+        pickupPointId: string;
+        status: string;
+        validFrom: unknown;
+        validUntil: unknown;
+        createdAt?: unknown;
+        revokedAt?: unknown;
+        revokedReason?: string | null;
+        redeemedAt?: unknown;
+        redeemedByRiderId?: string | null;
+      }>;
+      deliveryEvents?: Array<{
+        eventId: string;
+        orderId?: string | null;
+        passId?: string | null;
+        studentId?: string | null;
+        riderId?: string | null;
+        actorId?: string | null;
+        actorRole?: string | null;
+        batchId?: string | null;
+        pickupPointId?: string | null;
+        mealDate?: string | null;
+        slotId?: string | null;
+        result: string;
+        errorCode?: string | null;
+        failureReason?: string | null;
+        correlationId: string;
         createdAt?: unknown;
       }>;
       batches?: Array<{
@@ -448,6 +491,9 @@ export async function runJsonToPostgresImport(): Promise<{
             verifiedByRiderId: o.verifiedByRiderId ?? null,
             riderId: o.riderId,
             amountInr: String(o.amountInr),
+            addonType: o.addonType || 'none',
+            addonPriceInr: String(o.addonPriceInr ?? 0),
+            pricingVersion: o.pricingVersion ?? 1,
             createdAt: normalizeRequiredTimestamp(o.createdAt, `orders[${o.orderId}].createdAt`, {
               allowEpochMs: true,
             }),
@@ -496,6 +542,57 @@ export async function runJsonToPostgresImport(): Promise<{
           })
           .onConflictDoNothing();
         inc('failedHandovers');
+      }
+      for (const qp of ops.qrPasses || []) {
+        if (!knownUserIds.has(qp.studentId)) continue;
+        await tx
+          .insert(qrPasses)
+          .values({
+            passId: qp.passId,
+            orderId: qp.orderId,
+            studentId: qp.studentId,
+            tokenHash: qp.tokenHash,
+            tokenCiphertext: qp.tokenCiphertext ?? null,
+            tokenPrefix: qp.tokenPrefix,
+            mealDate: normalizeDateOnly(qp.mealDate, `qrPasses[${qp.passId}].mealDate`),
+            slotId: qp.slotId,
+            batchId: qp.batchId ?? null,
+            pickupPointId: qp.pickupPointId,
+            status: qp.status,
+            validFrom: normalizeRequiredTimestamp(qp.validFrom, `qrPasses[${qp.passId}].validFrom`, { allowEpochMs: true }),
+            validUntil: normalizeRequiredTimestamp(qp.validUntil, `qrPasses[${qp.passId}].validUntil`, { allowEpochMs: true }),
+            createdAt: normalizeRequiredTimestamp(qp.createdAt, `qrPasses[${qp.passId}].createdAt`, { allowEpochMs: true }),
+            revokedAt: normalizeOptionalTimestamp(qp.revokedAt, `qrPasses[${qp.passId}].revokedAt`, { allowEpochMs: true }),
+            revokedReason: qp.revokedReason ?? null,
+            redeemedAt: normalizeOptionalTimestamp(qp.redeemedAt, `qrPasses[${qp.passId}].redeemedAt`, { allowEpochMs: true }),
+            redeemedByRiderId: qp.redeemedByRiderId ?? null,
+          })
+          .onConflictDoNothing();
+        inc('qrPasses');
+      }
+      for (const ev of ops.deliveryEvents || []) {
+        await tx
+          .insert(deliveryEvents)
+          .values({
+            eventId: ev.eventId,
+            orderId: ev.orderId ?? null,
+            passId: ev.passId ?? null,
+            studentId: ev.studentId ?? null,
+            riderId: ev.riderId ?? null,
+            actorId: ev.actorId ?? null,
+            actorRole: ev.actorRole ?? null,
+            batchId: ev.batchId ?? null,
+            pickupPointId: ev.pickupPointId ?? null,
+            mealDate: ev.mealDate ?? null,
+            slotId: ev.slotId ?? null,
+            result: ev.result,
+            errorCode: ev.errorCode ?? null,
+            failureReason: ev.failureReason ?? null,
+            correlationId: ev.correlationId,
+            createdAt: normalizeRequiredTimestamp(ev.createdAt, `deliveryEvents[${ev.eventId}].createdAt`, { allowEpochMs: true }),
+          })
+          .onConflictDoNothing();
+        inc('deliveryEvents');
       }
       for (const inq of ops.inquiries || []) {
         await tx

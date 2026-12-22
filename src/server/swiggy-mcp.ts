@@ -388,72 +388,141 @@ function parseMcpResponseBody(rawText: string, contentType: string | null): unkn
   return JSON.parse(rawText);
 }
 
-async function sendJsonRpc(method: string, params?: Record<string, unknown>, isNotification = false): Promise<{
+const MAX_TRANSIENT_RETRIES = 2;
+
+function isTransientHttpStatus(status: number): boolean {
+  return status === 429 || status === 502 || status === 503 || status === 504;
+}
+
+function isTransientNetworkError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  return err.name === 'TimeoutError' || err.name === 'AbortError' || err.name === 'TypeError';
+}
+
+async function sleepMs(ms: number): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function sendJsonRpc(
+  method: string,
+  params?: Record<string, unknown>,
+  isNotification = false,
+  allowSessionRecovery = true
+): Promise<{
   payload: unknown;
   httpStatus: number;
 }> {
-  const token = await getValidAccessToken();
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    Accept: 'application/json, text/event-stream',
-    Authorization: `Bearer ${token}`,
-  };
-  if (mcpSessionId) {
-    headers['Mcp-Session-Id'] = mcpSessionId;
+  let attempt = 0;
+  while (true) {
+    const token = await getValidAccessToken();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream',
+      Authorization: `Bearer ${token}`,
+    };
+    if (mcpSessionId) {
+      headers['Mcp-Session-Id'] = mcpSessionId;
+    }
+
+    const body: Record<string, unknown> = {
+      jsonrpc: '2.0',
+      method,
+    };
+    if (!isNotification) {
+      body.id = rpcCounter++;
+    }
+    if (params !== undefined) {
+      body.params = params;
+    }
+
+    let res: Response;
+    try {
+      res = await fetch(SWIGGY_MCP_URL, {
+        method: 'POST',
+        headers,
+        signal: AbortSignal.timeout(MCP_TIMEOUT_MS),
+        body: JSON.stringify(body),
+      });
+    } catch (err) {
+      if (attempt < MAX_TRANSIENT_RETRIES && isTransientNetworkError(err)) {
+        attempt += 1;
+        await sleepMs(300 * attempt);
+        continue;
+      }
+      throw err;
+    }
+
+    const sessionHeader = res.headers.get('mcp-session-id');
+    if (sessionHeader) {
+      mcpSessionId = sessionHeader;
+    }
+
+    if (res.status === 401) {
+      mcpSessionId = null;
+      if (allowSessionRecovery && method !== 'initialize' && method !== 'notifications/initialized') {
+        await sendJsonRpc(
+          'initialize',
+          {
+            protocolVersion: '2025-03-26',
+            capabilities: {},
+            clientInfo: { name: 'campus-meals-admin', version: '1.0.0' },
+          },
+          false,
+          false
+        );
+        await sendJsonRpc('notifications/initialized', {}, true, false);
+        return sendJsonRpc(method, params, isNotification, false);
+      }
+      lastConnectionError = 'Swiggy MCP returned 401 Unauthorized. Re-authenticate via OAuth 2.1 PKCE.';
+      throw Object.assign(new Error(lastConnectionError), { httpStatus: 401 });
+    }
+
+    if (isTransientHttpStatus(res.status) && attempt < MAX_TRANSIENT_RETRIES) {
+      attempt += 1;
+      await sleepMs(300 * attempt);
+      continue;
+    }
+
+    if (isNotification && (res.status === 202 || res.status === 204 || res.ok)) {
+      return { payload: null, httpStatus: res.status };
+    }
+
+    const rawText = await res.text();
+    if (!res.ok) {
+      const errMsg = `Swiggy MCP HTTP ${res.status}: ${summarizeText(rawText, 240)}`;
+      throw Object.assign(new Error(errMsg), { httpStatus: res.status });
+    }
+
+    const parsed = parseMcpResponseBody(rawText, res.headers.get('content-type')) as {
+      error?: { code?: number; message?: string; data?: unknown };
+      result?: unknown;
+    };
+
+    if (parsed?.error) {
+      const msg = parsed.error.message || 'Unknown error';
+      if (allowSessionRecovery && /session/i.test(msg) && method !== 'initialize' && method !== 'notifications/initialized') {
+        mcpSessionId = null;
+        await sendJsonRpc(
+          'initialize',
+          {
+            protocolVersion: '2025-03-26',
+            capabilities: {},
+            clientInfo: { name: 'campus-meals-admin', version: '1.0.0' },
+          },
+          false,
+          false
+        );
+        await sendJsonRpc('notifications/initialized', {}, true, false);
+        return sendJsonRpc(method, params, isNotification, false);
+      }
+      throw Object.assign(
+        new Error(`MCP JSON-RPC error (${parsed.error.code ?? 'unknown'}): ${msg}`),
+        { httpStatus: res.status }
+      );
+    }
+
+    return { payload: parsed?.result ?? parsed, httpStatus: res.status };
   }
-
-  const body: Record<string, unknown> = {
-    jsonrpc: '2.0',
-    method,
-  };
-  if (!isNotification) {
-    body.id = rpcCounter++;
-  }
-  if (params !== undefined) {
-    body.params = params;
-  }
-
-  const res = await fetch(SWIGGY_MCP_URL, {
-    method: 'POST',
-    headers,
-    signal: AbortSignal.timeout(MCP_TIMEOUT_MS),
-    body: JSON.stringify(body),
-  });
-
-  const sessionHeader = res.headers.get('mcp-session-id');
-  if (sessionHeader) {
-    mcpSessionId = sessionHeader;
-  }
-
-  if (res.status === 401) {
-    mcpSessionId = null;
-    lastConnectionError = 'Swiggy MCP returned 401 Unauthorized. Re-authenticate via OAuth 2.1 PKCE.';
-    throw Object.assign(new Error(lastConnectionError), { httpStatus: 401 });
-  }
-
-  if (isNotification && (res.status === 202 || res.status === 204 || res.ok)) {
-    return { payload: null, httpStatus: res.status };
-  }
-
-  const rawText = await res.text();
-  if (!res.ok) {
-    const errMsg = `Swiggy MCP HTTP ${res.status}: ${summarizeText(rawText, 240)}`;
-    throw Object.assign(new Error(errMsg), { httpStatus: res.status });
-  }
-
-  const parsed = parseMcpResponseBody(rawText, res.headers.get('content-type')) as {
-    error?: { code?: number; message?: string; data?: unknown };
-    result?: unknown;
-  };
-
-  if (parsed?.error) {
-    throw Object.assign(
-      new Error(`MCP JSON-RPC error (${parsed.error.code ?? 'unknown'}): ${parsed.error.message || 'Unknown error'}`),
-      { httpStatus: res.status }
-    );
-  }
-
-  return { payload: parsed?.result ?? parsed, httpStatus: res.status };
 }
 
 export async function initializeAndListTools(): Promise<{
