@@ -5,29 +5,29 @@
    Text: #252936 | Muted: #737987 | Border: #ECE8E3
    ========================================================= */
 :root {
-  --cm-orange: #FF6B2C;
-  --cm-orange-dark: #E95620;
-  --cm-charcoal: #20232E;
+  --cm-orange: #FC8019;
+  --cm-orange-dark: #D96404;
+  --cm-charcoal: #171717;
   --cm-coral: #FF7D47;
   --cm-peach: #FFB894;
-  --cm-cream: #FFF9F3;
-  --cm-warm-white: #FFF9F3;
+  --cm-cream: #FFF9F4;
+  --cm-warm-white: #FFF9F4;
   --cm-orange-soft: #FFF0E5;
   --cm-white: #FFFFFF;
-  --cm-bg: #FFF9F3;
-  --cm-ink: #252936;
-  --cm-muted: #737987;
-  --cm-border: #ECE8E3;
-  --cm-green: #16845B;
-  --cm-green-soft: #E7F6F0;
-  --cm-amber: #D99124;
-  --cm-amber-soft: #FEF5E7;
-  --cm-red: #D94B4B;
-  --cm-red-soft: #FDECEC;
-  --cm-blue: #2563EB;
-  --cm-blue-soft: #EFF6FF;
-  --cm-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --cm-display: "Space Grotesk", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --cm-bg: #FFF9F4;
+  --cm-ink: #171717;
+  --cm-muted: #737373;
+  --cm-border: #EFEAE4;
+  --cm-green: #16A34A;
+  --cm-green-soft: #DCFCE7;
+  --cm-amber: #F59E0B;
+  --cm-amber-soft: #FEF3C7;
+  --cm-red: #DC2626;
+  --cm-red-soft: #FEE2E2;
+  --cm-blue: #3478C9;
+  --cm-blue-soft: #EFF5FC;
+  --cm-sans: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --cm-display: "Manrope", -apple-system, BlinkMacSystemFont, sans-serif;
   --cm-serif: "Instrument Serif", Georgia, serif;
   --cm-mono: Consolas, "SFMono-Regular", Menlo, monospace;
   --cm-shadow: 0 12px 32px rgba(32, 35, 46, 0.08);

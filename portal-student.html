@@ -4,9 +4,10 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Student Portal — Campus Meals</title>
+  <link rel="icon" type="image/png" href="/assets/campus-meals-favicon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/portal.css" />
   <script type="module" src="/dist-client/portal-student.js"></script>
 </head>
@@ -15,11 +16,8 @@
     <aside class="cm-portal-sidebar cm-st-sidebar" id="portalSidebar" aria-label="Student navigation">
       <div class="cm-st-sb-brand">
         <a class="cm-brand" href="/">
-          <span class="cm-brand-mark">CM</span>
-          <span class="cm-st-sb-wordmark">
-            <strong>Campus Meals</strong>
-            <small>CAMPUS DINING</small>
-          </span>
+          <img src="/assets/campus-meals-favicon.png" alt="" class="cm-brand-icon" />
+          <span class="cm-brand-wordmark"><strong>Campus <span>Meals</span></strong><small>Order together. Eat on time.</small></span>
         </a>
       </div>
 
@@ -38,6 +36,7 @@
         <button data-st-tab="subscriptions"><span data-cm-icon="calendar" data-cm-icon-size="16"></span><span>Subscriptions</span></button>
         <button data-st-tab="qr"><span data-cm-icon="qr-code" data-cm-icon-size="16"></span><span>Pickup QR Pass</span></button>
         <button data-st-tab="history"><span data-cm-icon="history" data-cm-icon-size="16"></span><span>Meal History</span></button>
+        <button data-st-tab="profile"><span data-cm-icon="user" data-cm-icon-size="16"></span><span>Profile &amp; Settings</span></button>
       </nav>
 
       <div class="cm-st-sb-footer">

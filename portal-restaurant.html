@@ -4,9 +4,10 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Restaurant Kitchen Portal — Campus Meals</title>
+  <link rel="icon" type="image/png" href="/assets/campus-meals-favicon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/portal.css" />
   <script type="module" src="/dist-client/portal-restaurant.js"></script>
 </head>
@@ -15,11 +16,8 @@
     <aside class="cm-portal-sidebar cm-st-sidebar" id="portalSidebar" aria-label="Restaurant navigation">
       <div class="cm-st-sb-brand">
         <a class="cm-brand" href="/">
-          <span class="cm-brand-mark">CM</span>
-          <span class="cm-st-sb-wordmark">
-            <strong>Campus Meals</strong>
-            <small>CAMPUS DINING</small>
-          </span>
+          <img src="/assets/campus-meals-favicon.png" alt="" class="cm-brand-icon" />
+          <span class="cm-brand-wordmark"><strong>Campus <span>Meals</span></strong><small>Order together. Eat on time.</small></span>
         </a>
       </div>
 
@@ -35,6 +33,7 @@
       <nav class="cm-portal-nav" aria-label="Restaurant sections">
         <button class="active" data-ks-tab="prep"><span data-cm-icon="chef-hat" data-cm-icon-size="16"></span><span>Kitchen Prep &amp; Packing</span></button>
         <button data-ks-tab="dispatch"><span data-cm-icon="truck" data-cm-icon-size="16"></span><span>Dispatch &amp; Handover</span></button>
+        <button data-ks-tab="menu"><span data-cm-icon="utensils" data-cm-icon-size="16"></span><span>Menu Management</span></button>
         <button data-ks-tab="financials"><span data-cm-icon="wallet" data-cm-icon-size="16"></span><span>Financial Performance</span></button>
         <button data-ks-tab="history"><span data-cm-icon="history" data-cm-icon-size="16"></span><span>Order History</span></button>
       </nav>

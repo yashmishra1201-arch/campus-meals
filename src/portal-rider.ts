@@ -73,7 +73,7 @@ interface RiderDashboardData {
 
 type QrOutcome = 'none' | 'success' | 'already_redeemed' | 'error';
 
-let tab: 'route' | 'earnings' | 'completed' = 'route';
+let tab: 'route' | 'earnings' | 'completed' | 'profile' = 'route';
 let data: RiderDashboardData | null = null;
 let selectedStopId = '';
 let qrResultMsg = '';
@@ -116,7 +116,7 @@ const shell = initPortalShell({
   navButtonSelector: '[data-rd-tab]',
   tabAttribute: 'data-rd-tab',
   onSelectTab: (next) => {
-    tab = next as 'route' | 'earnings' | 'completed';
+    tab = next as 'route' | 'earnings' | 'completed' | 'profile';
     if (tab !== 'route') stopCamera();
     render();
   },
@@ -238,6 +238,27 @@ function render(): void {
       animatePanelEnter(canvas);
       bindSpringButtons(canvas);
     });
+  }
+
+  if (tab === 'profile') {
+    canvas.innerHTML = `
+      <div class="cm-grid-2">
+        <section class="cm-card">
+          <h3 style="margin:0 0 12px">Rider Details</h3>
+          <div style="display:flex;flex-direction:column;gap:10px;font-size:14px">
+            <div><span class="cm-eyebrow">Full Name</span><div style="font-weight:700">${escHtml(data.profile.name)}</div></div>
+            <div><span class="cm-eyebrow">Email</span><div style="font-weight:700">${escHtml(data.profile.email)}</div></div>
+            <div><span class="cm-eyebrow">Rider ID</span><div><code>${escHtml(data.profile.id)}</code></div></div>
+            <div><span class="cm-eyebrow">Assigned Campus Loop</span><div style="font-weight:700">${escHtml(data.profile.zone || 'North Loop')}</div></div>
+          </div>
+        </section>
+        <section class="cm-card">
+          <h3 style="margin:0 0 12px">Shift &amp; Account Settings</h3>
+          <p style="color:var(--cm-muted);margin:0 0 12px">Current availability: <strong>${escHtml(data.availability.toUpperCase())}</strong>. Use the Online/Offline toggle in the top header to pause or resume batch dispatch.</p>
+          <a class="cm-btn cm-btn-outline cm-btn-sm" href="/login/rider">Password &amp; Recovery</a>
+        </section>
+      </div>`;
+    return;
   }
 
   if (tab === 'earnings') {

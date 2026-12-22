@@ -21,3 +21,4 @@ dist-server/
 
 # External reference examples - not part of the application
 /vgpu-examples/
+.vercel

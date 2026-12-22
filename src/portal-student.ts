@@ -11,7 +11,7 @@ import {
   withButtonLoading,
 } from './ui/view-states.js';
 
-type StTab = 'dashboard' | 'menu' | 'subscriptions' | 'qr' | 'history';
+type StTab = 'dashboard' | 'menu' | 'subscriptions' | 'qr' | 'history' | 'profile';
 
 interface StudentOrder {
   orderId: string;
@@ -761,7 +761,7 @@ function render(): void {
               </div>`
         }
       </section>`;
-  } else {
+  } else if (activeTab === 'history') {
     const deliveredCount = d.history.filter((h) => h.status === 'delivered' || h.status === 'handed_over').length;
     const skippedCount = d.history.filter((h) => h.status === 'skipped').length;
     const visibleHistory = showAllOrderHistory ? d.history : d.history.slice(0, 8);
@@ -844,6 +844,42 @@ function render(): void {
           }
         </details>
       </section>`;
+    return;
+  }
+
+  if (activeTab === 'profile') {
+    const savedDiet = localStorage.getItem('cm_st_diet_pref') || 'veg';
+    const savedNotify = localStorage.getItem('cm_st_notify') !== 'false';
+    canvas.innerHTML = `
+      <div class="cm-grid-2">
+        <section class="cm-card">
+          <h3 style="margin:0 0 12px">Student Account Details</h3>
+          <div style="display:flex;flex-direction:column;gap:10px;font-size:14px">
+            <div><span class="cm-eyebrow">Full Name</span><div style="font-weight:700">${escHtml(d.profile.name)}</div></div>
+            <div><span class="cm-eyebrow">Campus Email</span><div style="font-weight:700">${escHtml(d.profile.email)}</div></div>
+            <div><span class="cm-eyebrow">Student ID</span><div><code>${escHtml(d.profile.id)}</code></div></div>
+            <div><span class="cm-eyebrow">Hostel / Zone</span><div style="font-weight:700">${escHtml(d.profile.campusZone || 'Ganga Block A')}</div></div>
+          </div>
+        </section>
+        <section class="cm-card">
+          <h3 style="margin:0 0 12px">Dining &amp; Notification Preferences</h3>
+          <label class="cm-field" for="stPrefDiet">
+            <span>Dietary Preference</span>
+            <select id="stPrefDiet" class="cm-select">
+              <option value="veg" ${savedDiet === 'veg' ? 'selected' : ''}>Vegetarian</option>
+              <option value="all" ${savedDiet === 'all' ? 'selected' : ''}>Both Veg &amp; Non-Veg</option>
+            </select>
+          </label>
+          <label style="display:flex;align-items:center;gap:10px;margin:12px 0;font-weight:600;font-size:13.5px">
+            <input id="stPrefNotify" type="checkbox" ${savedNotify ? 'checked' : ''} />
+            <span>Remind me before the 8:00 PM IST skip/swap cutoff</span>
+          </label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+            <button type="button" id="stSavePrefsBtn" class="cm-btn cm-btn-primary cm-btn-sm">Save Preferences</button>
+            <a class="cm-btn cm-btn-outline cm-btn-sm" href="/login/student">Password &amp; Recovery</a>
+          </div>
+        </section>
+      </div>`;
   }
 }
 
@@ -883,9 +919,17 @@ document.addEventListener('change', async (e) => {
 
 document.addEventListener('click', async (e) => {
   const el = (e.target as HTMLElement | null)?.closest(
-    '[data-st-tab],[data-st-goto],#stSidebarPickupBtn,[data-st-copy-qr],[data-st-qr-order],#stRefreshQrBtn,[data-st-regen-qr],#stHistoryToggleBtn,#stSubHistoryToggleBtn,[data-st-topup],#stTopupCustomBtn,[data-st-skip],[data-st-unskip],[data-st-sub],[data-st-plan],[data-st-select-dish],[data-st-order-dish]'
+    '[data-st-tab],[data-st-goto],#stSidebarPickupBtn,[data-st-copy-qr],[data-st-qr-order],#stRefreshQrBtn,[data-st-regen-qr],#stHistoryToggleBtn,#stSubHistoryToggleBtn,[data-st-topup],#stTopupCustomBtn,#stSavePrefsBtn,[data-st-skip],[data-st-unskip],[data-st-sub],[data-st-plan],[data-st-select-dish],[data-st-order-dish]'
   ) as HTMLElement | null;
   if (!el) return;
+  if (el.id === 'stSavePrefsBtn') {
+    const diet = (document.getElementById('stPrefDiet') as HTMLSelectElement | null)?.value || 'veg';
+    const notify = (document.getElementById('stPrefNotify') as HTMLInputElement | null)?.checked ?? true;
+    localStorage.setItem('cm_st_diet_pref', diet);
+    localStorage.setItem('cm_st_notify', String(notify));
+    toast('Preferences saved.');
+    return;
+  }
   if (el.id === 'stSidebarPickupBtn') {
     activeTab = 'menu';
     shell.closeDrawer();

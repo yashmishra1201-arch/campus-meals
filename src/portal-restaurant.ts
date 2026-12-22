@@ -55,7 +55,7 @@ interface RestaurantFinancials {
 interface RestaurantDashboardData {
   profile: { id: string; name: string; restaurantId: string };
   mealSlots: Array<{ id: string; label: string; deliveryWindow: string; cutoffTime: string }>;
-  assignedMenu?: Array<{ campusMenuId: string; name: string; category: string; campusPriceInr: number; isVeg: boolean }>;
+  assignedMenu?: Array<{ campusMenuId: string; name: string; category: string; description?: string; campusPriceInr: number; isVeg: boolean; enabled?: boolean }>;
   todayOrders: KitchenOrder[];
   historyOrders: KitchenOrder[];
   summary: { confirmed: number; cancelled: number; skipped: number };
@@ -64,7 +64,7 @@ interface RestaurantDashboardData {
   financials?: RestaurantFinancials;
 }
 
-let tab: 'prep' | 'dispatch' | 'financials' | 'history' = 'prep';
+let tab: 'prep' | 'dispatch' | 'menu' | 'financials' | 'history' = 'prep';
 let slotFilter = 'all';
 let data: RestaurantDashboardData | null = null;
 
@@ -76,7 +76,7 @@ const shell = initPortalShell({
   navButtonSelector: '[data-ks-tab]',
   tabAttribute: 'data-ks-tab',
   onSelectTab: (next) => {
-    tab = next as 'prep' | 'dispatch' | 'financials' | 'history';
+    tab = next as 'prep' | 'dispatch' | 'menu' | 'financials' | 'history';
     render();
   },
 });
@@ -317,6 +317,80 @@ function render(): void {
     return;
   }
 
+  if (tab === 'menu') {
+    const items = d.assignedMenu || [];
+    canvas.innerHTML = `
+      ${heroHtml}
+      <section class="cm-card">
+        <h3 style="margin:0 0 12px">Add New Campus Dish</h3>
+        <form id="ksAddMenuForm" class="cm-grid-3" style="gap:12px;align-items:end">
+          <label class="cm-field" style="margin:0">
+            <span>Dish Name *</span>
+            <input id="ksMenuName" class="cm-input" required minlength="2" placeholder="e.g. Dal Makhani &amp; Jeera Rice" />
+          </label>
+          <label class="cm-field" style="margin:0">
+            <span>Category</span>
+            <select id="ksMenuCategory" class="cm-select">
+              <option value="Main Course">Main Course</option>
+              <option value="Bowl">Bowl</option>
+              <option value="Rolls &amp; Wraps">Rolls &amp; Wraps</option>
+              <option value="Combo">Combo</option>
+            </select>
+          </label>
+          <label class="cm-field" style="margin:0">
+            <span>Campus Price (₹) *</span>
+            <input id="ksMenuPrice" class="cm-input" type="number" min="20" max="2000" required value="129" />
+          </label>
+          <label class="cm-field" style="margin:0">
+            <span>Dietary Label</span>
+            <select id="ksMenuVeg" class="cm-select">
+              <option value="true">Pure Veg</option>
+              <option value="false">Non-Veg</option>
+            </select>
+          </label>
+          <label class="cm-field" style="margin:0">
+            <span>Short Description</span>
+            <input id="ksMenuDesc" class="cm-input" placeholder="Freshly prepared for hostel-gate delivery" />
+          </label>
+          <button type="submit" id="ksAddMenuBtn" class="cm-btn cm-btn-primary">Add Dish to Menu</button>
+        </form>
+      </section>
+
+      <section class="cm-card">
+        <h3 style="margin:0 0 12px">Published &amp; Kitchen Menu (${items.length})</h3>
+        ${
+          items.length === 0
+            ? renderEmptyState('No menu items published yet', 'Use the form above to publish a dish to the campus menu.')
+            : `<div class="cm-table-wrap">
+                <table class="cm-table">
+                  <thead><tr><th>Menu ID</th><th>Dish Name</th><th>Category</th><th>Dietary</th><th>Campus Price</th><th>Availability</th><th>Actions</th></tr></thead>
+                  <tbody>
+                    ${items
+                      .map((it) => {
+                        const isEnabled = it.enabled !== false;
+                        return `<tr>
+                          <td><code>${escHtml(it.campusMenuId)}</code></td>
+                          <td><strong>${escHtml(it.name)}</strong>${it.description ? `<div style="font-size:12px;color:var(--cm-muted)">${escHtml(it.description)}</div>` : ''}</td>
+                          <td>${escHtml(it.category)}</td>
+                          <td>${vegBadge(it.isVeg)}</td>
+                          <td><strong>₹${it.campusPriceInr}</strong></td>
+                          <td><span class="cm-pill ${isEnabled ? 'cm-pill-green' : 'cm-pill-muted'}">${isEnabled ? 'Available' : 'Paused'}</span></td>
+                          <td>
+                            <button type="button" class="cm-btn cm-btn-outline cm-btn-sm" data-ks-toggle-menu="${escHtml(it.campusMenuId)}:${isEnabled ? 'false' : 'true'}">
+                              ${isEnabled ? 'Pause' : 'Enable'}
+                            </button>
+                          </td>
+                        </tr>`;
+                      })
+                      .join('')}
+                  </tbody>
+                </table>
+              </div>`
+        }
+      </section>`;
+    return;
+  }
+
   if (tab === 'dispatch') {
     const byPickup = new Map<string, KitchenOrder[]>();
     for (const o of d.todayOrders) {
@@ -489,8 +563,35 @@ document.addEventListener('change', (e) => {
   }
 });
 
+document.addEventListener('submit', async (e) => {
+  const form = e.target as HTMLFormElement | null;
+  if (form?.id !== 'ksAddMenuForm') return;
+  e.preventDefault();
+  const name = (document.getElementById('ksMenuName') as HTMLInputElement | null)?.value.trim() || '';
+  const category = (document.getElementById('ksMenuCategory') as HTMLSelectElement | null)?.value || 'Main Course';
+  const campusPriceInr = Number((document.getElementById('ksMenuPrice') as HTMLInputElement | null)?.value || 0);
+  const isVeg = (document.getElementById('ksMenuVeg') as HTMLSelectElement | null)?.value !== 'false';
+  const description = (document.getElementById('ksMenuDesc') as HTMLInputElement | null)?.value.trim() || '';
+  const btn = document.getElementById('ksAddMenuBtn') as HTMLButtonElement | null;
+
+  try {
+    await withButtonLoading(btn, 'Adding…', async () => {
+      await fetchJson('/api/restaurant/menu', {
+        method: 'POST',
+        body: JSON.stringify({ name, category, campusPriceInr, isVeg, description }),
+      });
+      toast(`Added "${name}" to campus menu.`);
+      await loadDashboard();
+    });
+  } catch (err) {
+    if ((err as Error).message !== 'Action already in progress.') {
+      toast((err as Error).message, 'error');
+    }
+  }
+});
+
 document.addEventListener('click', async (e) => {
-  const el = (e.target as HTMLElement | null)?.closest('[data-ks-tab],[data-ks-status],#ksRefreshBtn') as HTMLElement | null;
+  const el = (e.target as HTMLElement | null)?.closest('[data-ks-tab],[data-ks-status],[data-ks-toggle-menu],#ksRefreshBtn') as HTMLElement | null;
   if (!el) return;
   if (el.id === 'ksRefreshBtn') {
     await withButtonLoading(el as HTMLButtonElement, 'Refreshing…', () => loadDashboard());
@@ -499,6 +600,25 @@ document.addEventListener('click', async (e) => {
   if (el.dataset.ksTab) {
     tab = el.dataset.ksTab as typeof tab;
     render();
+    return;
+  }
+  if (el.dataset.ksToggleMenu) {
+    const [campusMenuId, nextEnabled] = el.dataset.ksToggleMenu.split(':');
+    const btn = el instanceof HTMLButtonElement ? el : null;
+    try {
+      await withButtonLoading(btn, 'Saving…', async () => {
+        await fetchJson('/api/restaurant/menu', {
+          method: 'PATCH',
+          body: JSON.stringify({ campusMenuId, enabled: nextEnabled === 'true' }),
+        });
+        toast(`Menu item ${nextEnabled === 'true' ? 'enabled' : 'paused'}.`);
+        await loadDashboard();
+      });
+    } catch (err) {
+      if ((err as Error).message !== 'Action already in progress.') {
+        toast((err as Error).message, 'error');
+      }
+    }
     return;
   }
   if (el.dataset.ksStatus) {

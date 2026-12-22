@@ -6,14 +6,14 @@
 .sa-login-body, .sa-body {
   margin: 0;
   background: #FFF9F4;
-  color: #282C3F;
-  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #171717;
+  font-family: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 14px;
   line-height: 1.5;
 }
 .sa-login-body :is(h1, h2, h3, .sa-btn),
 .sa-body :is(h1, h2, h3, .sa-topbar strong, .sa-kpi-val, .sa-btn, .sa-sb-wordmark strong) {
-  font-family: "Space Grotesk", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: "Manrope", -apple-system, BlinkMacSystemFont, sans-serif;
   letter-spacing: -0.025em;
 }
 [hidden] { display: none !important; }
