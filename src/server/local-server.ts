@@ -1308,6 +1308,113 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
         sendJson(res, 200, { order });
         return;
       }
+
+      if (method === 'POST' && p === '/api/restaurant/menu') {
+        const body = await readJsonBody(req);
+        const name = String(body.name || '').trim();
+        const category = String(body.category || 'Main Course').trim();
+        const description = String(body.description || '').trim();
+        const campusPriceInr = Number(body.campusPriceInr ?? 0);
+        const isVeg = body.isVeg !== false;
+        const imageUrl = body.imageUrl ? String(body.imageUrl).trim() : undefined;
+
+        if (name.length < 2) {
+          sendJson(res, 400, { error: 'Dish name must be at least 2 characters.' });
+          return;
+        }
+        if (!Number.isFinite(campusPriceInr) || campusPriceInr < 20 || campusPriceInr > 2000) {
+          sendJson(res, 400, { error: 'Campus price must be between ₹20 and ₹2,000.' });
+          return;
+        }
+
+        if (isPostgresEnabled()) {
+          const item = await campusMenuRepository.upsertItem({
+            partnerId: restId,
+            swiggyRestaurantId: restId,
+            restaurantName: user.name,
+            swiggyItemId: `CUSTOM-${Date.now()}`,
+            name,
+            category,
+            description,
+            isVeg,
+            campusPriceInr,
+            imageUrl,
+            enabled: true,
+            published: true,
+          });
+          sendJson(res, 201, { item });
+          return;
+        }
+
+        const item = upsertCampusMenuItem({
+          partnerId: restId,
+          swiggyRestaurantId: restId,
+          restaurantName: user.name,
+          swiggyItemId: `CUSTOM-${Date.now()}`,
+          name,
+          category,
+          description,
+          isVeg,
+          campusPriceInr,
+          imageUrl,
+          enabled: true,
+          published: true,
+        });
+        sendJson(res, 201, { item });
+        return;
+      }
+
+      if (method === 'PATCH' && p === '/api/restaurant/menu') {
+        const body = await readJsonBody(req);
+        const campusMenuId = String(body.campusMenuId || '').trim();
+        if (!campusMenuId) {
+          sendJson(res, 400, { error: 'campusMenuId is required.' });
+          return;
+        }
+        const patch: {
+          name?: string;
+          category?: string;
+          description?: string;
+          isVeg?: boolean;
+          campusPriceInr?: number;
+          enabled?: boolean;
+          published?: boolean;
+        } = {};
+        if (typeof body.name === 'string' && body.name.trim().length >= 2) patch.name = body.name.trim();
+        if (typeof body.category === 'string' && body.category.trim()) patch.category = body.category.trim();
+        if (typeof body.description === 'string') patch.description = body.description.trim();
+        if (typeof body.isVeg === 'boolean') patch.isVeg = body.isVeg;
+        if (typeof body.enabled === 'boolean') {
+          patch.enabled = body.enabled;
+          patch.published = body.enabled;
+        }
+        if (body.campusPriceInr !== undefined) {
+          const price = Number(body.campusPriceInr);
+          if (!Number.isFinite(price) || price < 20 || price > 2000) {
+            sendJson(res, 400, { error: 'Campus price must be between ₹20 and ₹2,000.' });
+            return;
+          }
+          patch.campusPriceInr = price;
+        }
+
+        if (isPostgresEnabled()) {
+          const updated = await campusMenuRepository.patchItem(campusMenuId, patch);
+          if (!updated.ok) {
+            sendJson(res, updated.status, { error: updated.error });
+            return;
+          }
+          sendJson(res, 200, { item: updated.entry });
+          return;
+        }
+
+        const updated = updateCampusMenuItem(campusMenuId, patch);
+        if (!updated) {
+          sendJson(res, 404, { error: 'Menu item not found.' });
+          return;
+        }
+        sendJson(res, 200, { item: updated });
+        return;
+      }
     }
 
     // ---- Normal Campus Operations Admin APIs ----
